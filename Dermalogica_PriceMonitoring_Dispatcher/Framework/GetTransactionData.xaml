@@ -1,0 +1,159 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="GetTransactionData" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Sequential counter of product rows." Name="in_TransactionNumber" Type="InArgument(x:Int32)" />
+    <x:Property sap2010:Annotation.AnnotationText="Dictionary structure to store configuration data of the process (settings, constants and assets)." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+    <x:Property sap2010:Annotation.AnnotationText="Serialized JSON object of the current product row (RowIndex, SKU, Item, Oz, ml)." Name="out_TransactionItem" Type="OutArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Product Item name for structured logging." Name="out_TransactionField1" Type="OutArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Product Oz / ml sizes for structured logging." Name="out_TransactionField2" Type="OutArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Unique transaction ID (SKU + RowIndex)." Name="out_TransactionID" Type="OutArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="DataTable holding all product rows loaded from RPA_InternetPriceMonitoring_Report.xlsx on TransactionNumber = 1." Name="io_dt_TransactionData" Type="InOutArgument(sd:DataTable)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>GetTransactionData_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>Newtonsoft.Json</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>Newtonsoft.Json</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.Primitives</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Loads the configurable product list from RPA_InternetPriceMonitoring_Report.xlsx on TransactionNumber = 1 and returns each product row sequentially as a serialized JSON payload. Sets out_TransactionItem to Nothing when all products are enqueued." DisplayName="Get Transaction Data" sap2010:WorkflowViewState.IdRef="Sequence_GTD_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="sd:DataRow" Name="currentRow" />
+    </Sequence.Variables>
+    <ui:LogMessage DisplayName="Log Getting Next Product Row" sap2010:WorkflowViewState.IdRef="LogMessage_GTD_1" Level="Info" Message="[String.Format(&quot;[{0}] Retrieving product row #{1} for dispatch...&quot;, in_Config(&quot;logKey&quot;).ToString, in_TransactionNumber.ToString)]" />
+    <If Condition="[in_TransactionNumber = 1 AndAlso io_dt_TransactionData Is Nothing]" DisplayName="If First Transaction Read Input Excel" sap2010:WorkflowViewState.IdRef="If_GTD_1">
+      <If.Then>
+        <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Excel_ReadInputProducts" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_GTD_1" UnSafe="False" WorkflowFileName="Workflows\Excel_ReadInputProducts.xaml">
+          <ui:InvokeWorkflowFile.Arguments>
+            <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
+            <OutArgument x:TypeArguments="sd:DataTable" x:Key="out_dt_Products">[io_dt_TransactionData]</OutArgument>
+          </ui:InvokeWorkflowFile.Arguments>
+        </ui:InvokeWorkflowFile>
+      </If.Then>
+      <If.Else>
+        <Sequence DisplayName="Products Already Loaded" sap2010:WorkflowViewState.IdRef="Sequence_GTD_2" />
+      </If.Else>
+    </If>
+    <If Condition="[io_dt_TransactionData IsNot Nothing AndAlso in_TransactionNumber &gt;= 1 AndAlso in_TransactionNumber &lt;= io_dt_TransactionData.Rows.Count]" DisplayName="If Product Row Exists" sap2010:WorkflowViewState.IdRef="If_GTD_2">
+      <If.Then>
+        <Sequence DisplayName="Serialize Current Product Row" sap2010:WorkflowViewState.IdRef="Sequence_GTD_3">
+          <Assign DisplayName="Get Current DataRow" sap2010:WorkflowViewState.IdRef="Assign_GTD_0">
+            <Assign.To>
+              <OutArgument x:TypeArguments="sd:DataRow">[currentRow]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="sd:DataRow">[io_dt_TransactionData.Rows(in_TransactionNumber - 1)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Serialize Product to JSON" sap2010:WorkflowViewState.IdRef="Assign_GTD_1">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[out_TransactionItem]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[JsonConvert.SerializeObject(New Dictionary(Of String, Object) From {{"RowIndex", Convert.ToInt32(currentRow("RowIndex"))}, {"SKU", currentRow("SKU").ToString.Trim}, {"Item", currentRow("Item").ToString.Trim}, {"Oz", currentRow("Oz").ToString.Trim}, {"ml", currentRow("ml").ToString.Trim}})]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign out_TransactionID" sap2010:WorkflowViewState.IdRef="Assign_GTD_2">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[out_TransactionID]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[String.Format("SKU_{0}_Row{1}", currentRow("SKU").ToString.Trim, currentRow("RowIndex").ToString)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign out_TransactionField1" sap2010:WorkflowViewState.IdRef="Assign_GTD_3">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[out_TransactionField1]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[currentRow("Item").ToString.Trim]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign out_TransactionField2" sap2010:WorkflowViewState.IdRef="Assign_GTD_4">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[out_TransactionField2]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[String.Format("{0}oz / {1}ml", currentRow("Oz").ToString.Trim, currentRow("ml").ToString.Trim)]</InArgument>
+            </Assign.Value>
+          </Assign>
+        </Sequence>
+      </If.Then>
+      <If.Else>
+        <Sequence DisplayName="No More Products to Dispatch" sap2010:WorkflowViewState.IdRef="Sequence_GTD_4">
+          <Assign DisplayName="Assign out_TransactionItem Nothing" sap2010:WorkflowViewState.IdRef="Assign_GTD_5">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[out_TransactionItem]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[Nothing]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Clear out_TransactionID" sap2010:WorkflowViewState.IdRef="Assign_GTD_6">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[out_TransactionID]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[String.Empty]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Clear out_TransactionField1" sap2010:WorkflowViewState.IdRef="Assign_GTD_7">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[out_TransactionField1]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[String.Empty]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Clear out_TransactionField2" sap2010:WorkflowViewState.IdRef="Assign_GTD_8">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[out_TransactionField2]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[String.Empty]</InArgument>
+            </Assign.Value>
+          </Assign>
+        </Sequence>
+      </If.Else>
+    </If>
+  </Sequence>
+</Activity>
