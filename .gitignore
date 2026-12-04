@@ -1,0 +1,32 @@
+# UiPath Studio runtime & cache artifacts
+.local/
+.tmh/
+.storage/
+.entities/
+.objects/
+.project/
+.settings/Debug/
+.settings/Design/
+.settings/Release/
+**/Exceptions_Screenshots/*.png
+**/Exceptions_Screenshots/*.jpg
+**/Data/Temp/*
+!**/Data/Temp/placeholder.txt
+**/Data/Output/*.xlsx
+
+# Compiled packages & build outputs
+*.nupkg
+bin/
+obj/
+
+# Runtime output folders (keep directory structure only)
+Output/Daily/*.xlsx
+Output/Consolidated/*.xlsx
+
+# Office & OS temporary files
+~$*.docx
+~$*.xlsx
+~$*.pptx
+Thumbs.db
+Desktop.ini
+.DS_Store

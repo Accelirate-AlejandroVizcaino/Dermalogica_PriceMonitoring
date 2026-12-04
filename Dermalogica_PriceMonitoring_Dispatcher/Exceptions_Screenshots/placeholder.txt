@@ -1,0 +1,1 @@
+Runtime exception screenshots are saved here.
