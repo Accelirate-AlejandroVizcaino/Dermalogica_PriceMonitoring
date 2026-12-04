@@ -1,0 +1,142 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Mail_SendAlertEmail" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:um="clr-namespace:UiPath.Mail.Outlook.Activities;assembly=UiPath.Mail.Activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary containing EnableEmail, AlertRecipients, OutlookAccount, AlertEmailSubjectPrefix, and logKey." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+    <x:Property sap2010:Annotation.AnnotationText="Short subject detail describing the exception." Name="in_SubjectDetail" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Alert message body detailing what failed and why." Name="in_Body" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Optional screenshot or diagnostic attachment path." Name="in_AttachmentPath" Type="InArgument(x:String)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Mail_SendAlertEmail_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>UiPath.Mail.Outlook.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Mail.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Sends an exception alert email when Dispatcher encounters a System Exception or fatal failure. Protected with RetryScope and TryCatch so notification failures never mask the root exception." DisplayName="Mail_SendAlertEmail" sap2010:WorkflowViewState.IdRef="Sequence_MSAE_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="recipients" />
+      <Variable x:TypeArguments="x:String" Name="outlookAccount" />
+      <Variable x:TypeArguments="x:String" Name="fullSubject" />
+      <Variable x:TypeArguments="scg:List(x:String)" Name="attachments" />
+      <Variable x:TypeArguments="x:Int32" Name="maxRetries" />
+      <Variable x:TypeArguments="x:TimeSpan" Name="retryInterval" />
+    </Sequence.Variables>
+    <Assign DisplayName="Resolve Alert Recipients" sap2010:WorkflowViewState.IdRef="Assign_MSAE_1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[recipients]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("AlertRecipients"), in_Config("AlertRecipients").ToString.Trim, String.Empty)]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <If Condition="[Not Convert.ToBoolean(in_Config(&quot;EnableEmail&quot;)) OrElse String.IsNullOrWhiteSpace(recipients)]" DisplayName="If Email Disabled or No Recipients" sap2010:WorkflowViewState.IdRef="If_MSAE_1">
+      <If.Then>
+        <ui:LogMessage DisplayName="Log Alert Skipped" sap2010:WorkflowViewState.IdRef="LogMessage_MSAE_1" Level="Warn" Message="[String.Format(&quot;[{0}] Dispatcher alert email skipped (EnableEmail={1}, RecipientsConfigured={2}). Subject='{3}'.&quot;, in_Config(&quot;logKey&quot;).ToString, in_Config(&quot;EnableEmail&quot;).ToString, (Not String.IsNullOrWhiteSpace(recipients)).ToString, in_SubjectDetail)]" />
+      </If.Then>
+      <If.Else>
+        <Sequence DisplayName="Prepare and Send Alert Email" sap2010:WorkflowViewState.IdRef="Sequence_MSAE_2">
+          <Assign DisplayName="Assign outlookAccount" sap2010:WorkflowViewState.IdRef="Assign_MSAE_2">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[outlookAccount]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("OutlookAccount"), in_Config("OutlookAccount").ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Build Full Subject" sap2010:WorkflowViewState.IdRef="Assign_MSAE_3">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[fullSubject]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[in_Config("AlertEmailSubjectPrefix").ToString.Trim + " " + in_SubjectDetail]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Build Attachments Collection" sap2010:WorkflowViewState.IdRef="Assign_MSAE_4">
+            <Assign.To>
+              <OutArgument x:TypeArguments="scg:List(x:String)">[attachments]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="scg:List(x:String)">[If(Not String.IsNullOrWhiteSpace(in_AttachmentPath) AndAlso File.Exists(in_AttachmentPath), New List(Of String) From {in_AttachmentPath}, New List(Of String)())]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign maxRetries" sap2010:WorkflowViewState.IdRef="Assign_MSAE_5">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:Int32">[maxRetries]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:Int32">[Math.Max(1, Convert.ToInt32(in_Config("MaxRetriesExternalCalls")))]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign retryInterval" sap2010:WorkflowViewState.IdRef="Assign_MSAE_6">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:TimeSpan">[retryInterval]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:TimeSpan">[TimeSpan.FromSeconds(Math.Max(1, Convert.ToInt32(in_Config("RetryIntervalSeconds"))))]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <TryCatch DisplayName="Try Send Alert Email" sap2010:WorkflowViewState.IdRef="TryCatch_MSAE_1">
+            <TryCatch.Try>
+              <ui:RetryScope DisplayName="Retry SendOutlookMail" sap2010:WorkflowViewState.IdRef="RetryScope_MSAE_1" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
+                <ui:RetryScope.ActivityBody>
+                  <ActivityAction>
+                    <um:SendOutlookMail Bcc="{x:Null}" Cc="{x:Null}" ContinueOnError="{x:Null}" MailMessage="{x:Null}" ReplyTo="{x:Null}" TimeoutMS="{x:Null}" Account="[If(String.IsNullOrWhiteSpace(outlookAccount), Nothing, outlookAccount)]" AttachmentsCollection="[attachments]" Body="[in_Body + Environment.NewLine + Environment.NewLine + &quot;Execution LogKey: &quot; + in_Config(&quot;logKey&quot;).ToString]" DisplayName="Send Dispatcher Alert Email" sap2010:WorkflowViewState.IdRef="SendOutlookMail_MSAE_1" Importance="High" IsBodyHtml="False" IsDraft="False" Sensitivity="Normal" Subject="[fullSubject]" To="[recipients]" />
+                  </ActivityAction>
+                </ui:RetryScope.ActivityBody>
+                <ui:RetryScope.Condition>
+                  <ActivityFunc x:TypeArguments="x:Boolean" />
+                </ui:RetryScope.Condition>
+              </ui:RetryScope>
+            </TryCatch.Try>
+            <TryCatch.Catches>
+              <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_MSAE_1">
+                <ActivityAction x:TypeArguments="s:Exception">
+                  <ActivityAction.Argument>
+                    <DelegateInArgument x:TypeArguments="s:Exception" Name="mailEx" />
+                  </ActivityAction.Argument>
+                  <ui:LogMessage DisplayName="Log Alert Email Failure" sap2010:WorkflowViewState.IdRef="LogMessage_MSAE_2" Level="Error" Message="[String.Format(&quot;[{0}] Failed to send Dispatcher alert email: {1}&quot;, in_Config(&quot;logKey&quot;).ToString, mailEx.Message)]" />
+                </ActivityAction>
+              </Catch>
+            </TryCatch.Catches>
+            <TryCatch.Finally>
+              <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_MSAE_3" />
+            </TryCatch.Finally>
+          </TryCatch>
+        </Sequence>
+      </If.Else>
+    </If>
+  </Sequence>
+</Activity>

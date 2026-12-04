@@ -1,0 +1,38 @@
+{
+  "Settings": {
+    "ProcessName": "Dermalogica_PriceMonitoring_Dispatcher",
+    "logF_BusinessProcessName": "Dermalogica_InternetPriceMonitoring_Dispatcher",
+    "OrchestratorFolderPath": "Shared",
+    "UseOrchestratorAssets": true,
+    "SkipQueueUpload": false,
+    "AssetName_QueueName": "Dermalogica_QueueName",
+    "AssetName_InputReportPath": "Dermalogica_InputReportPath",
+    "AssetName_SitesConfigJson": "Dermalogica_SitesConfigJson",
+    "AssetName_AlertRecipients": "Dermalogica_AlertRecipients",
+    "AssetName_EnableEmail": "Dermalogica_EnableEmail",
+    "DefaultQueueName": "Dermalogica_PriceMonitoring_Queue",
+    "DefaultInputReportPath": "Data\\Input\\RPA_InternetPriceMonitoring_Report.xlsx",
+    "DefaultSitesConfigPath": "Data\\SitesConfig.json",
+    "DefaultAlertRecipients": "Alejandro.Lupian@accelirate.com",
+    "DefaultEnableEmail": false,
+    "InputSheetName": "Pricing Report",
+    "OutlookAccount": "",
+    "AlertEmailSubjectPrefix": "[Dermalogica Price Monitoring - Dispatcher ALERT]"
+  },
+  "Constants": {
+    "MaxRetryNumber": 2,
+    "MaxConsecutiveSystemExceptions": 3,
+    "MaxRetriesExternalCalls": 3,
+    "RetryIntervalSeconds": 5,
+    "RetryNumberGetTransactionItem": 2,
+    "RetryNumberSetTransactionStatus": 2,
+    "ShouldMarkJobAsFaulted": false,
+    "ExScreenshotsFolderPath": "Exceptions_Screenshots",
+    "LogMessage_GetTransactionData": "Processing product row #",
+    "LogMessage_GetTransactionDataError": "Error retrieving next product transaction. ",
+    "LogMessage_Success": "Product successfully enqueued across all active sites.",
+    "LogMessage_BusinessRuleException": "Business Rule Exception: ",
+    "LogMessage_ApplicationException": "System Exception: ",
+    "ExceptionMessage_ConsecutiveErrors": "The maximum number of consecutive system exceptions was reached. "
+  }
+}
