@@ -1,0 +1,291 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="LoadOrchestratorAssets" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary updated in-place with resolved Orchestrator Assets, paths, active sites, and initialized ResultsLedger." Name="io_Config" Type="InOutArgument(scg:Dictionary(x:String, x:Object))" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>LoadOrchestratorAssets_Perf_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>Newtonsoft.Json</x:String>
+      <x:String>Newtonsoft.Json.Linq</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>Newtonsoft.Json</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.Primitives</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Loads Dermalogica Performer Orchestrator Assets with RetryScope and safe Config.json fallbacks, initializes the persistent ResultsLedger DataTable across retries, and ensures output directories exist." DisplayName="LoadOrchestratorAssets" sap2010:WorkflowViewState.IdRef="Sequence_LOAP_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:Boolean" Name="useAssets" />
+      <Variable x:TypeArguments="x:String" Name="folderPath" />
+      <Variable x:TypeArguments="x:Int32" Name="maxRetries" />
+      <Variable x:TypeArguments="x:TimeSpan" Name="retryInterval" />
+      <Variable x:TypeArguments="x:String" Name="assetValue" />
+      <Variable x:TypeArguments="x:Boolean" Name="boolAssetValue" />
+      <Variable x:TypeArguments="scg:Dictionary(x:String, s:Tuple(x:String, x:String))" Name="assetMap" />
+      <Variable x:TypeArguments="sd:DataTable" Name="dt_Ledger" />
+    </Sequence.Variables>
+    <If Condition="[Not io_Config.ContainsKey(&quot;RunId&quot;) OrElse String.IsNullOrWhiteSpace(io_Config(&quot;RunId&quot;).ToString)]" DisplayName="Initialize Run Metadata Once" sap2010:WorkflowViewState.IdRef="If_LOAP_Meta">
+      <If.Then>
+        <Sequence DisplayName="Set Run Metadata and ResultsLedger" sap2010:WorkflowViewState.IdRef="Sequence_LOAP_Meta">
+          <Assign DisplayName="Assign RunId" sap2010:WorkflowViewState.IdRef="Assign_LOAP_Meta1">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:Object">[io_Config("RunId")]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:Object">[DateTime.Now.ToString("yyyyMMdd_HHmmss")]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign RunDate" sap2010:WorkflowViewState.IdRef="Assign_LOAP_Meta2">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:Object">[io_Config("RunDate")]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:Object">[DateTime.Now.ToString("yyyy-MM-dd")]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Creates the in-memory ResultsLedger DataTable used to accumulate all Product x Site extraction outcomes across REFramework transactions and retries." Code="Dim dt As New System.Data.DataTable(&quot;ResultsLedger&quot;)&#xA;dt.Columns.Add(&quot;RunDate&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;RunTimestamp&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;RowIndex&quot;, GetType(Integer))&#xA;dt.Columns.Add(&quot;SKU&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;Item&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;SizeOz&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;SizeMl&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;SiteCode&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;SiteName&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;CurrencyGroup&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;CurrencyCode&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;CurrencySymbol&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;SiteUrl&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;PriceNumeric&quot;, GetType(Double))&#xA;dt.Columns.Add(&quot;HasNumericPrice&quot;, GetType(Boolean))&#xA;dt.Columns.Add(&quot;FormattedPrice&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;Status&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;ErrorReason&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;MatchedHandle&quot;, GetType(String))&#xA;out_dtLedger = dt" DisplayName="Initialize ResultsLedger Schema" sap2010:WorkflowViewState.IdRef="InvokeCode_LOAP_Ledger">
+            <ui:InvokeCode.Arguments>
+              <OutArgument x:TypeArguments="sd:DataTable" x:Key="out_dtLedger">[dt_Ledger]</OutArgument>
+            </ui:InvokeCode.Arguments>
+          </ui:InvokeCode>
+          <Assign DisplayName="Store ResultsLedger in Config" sap2010:WorkflowViewState.IdRef="Assign_LOAP_Ledger">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:Object">[io_Config("ResultsLedger")]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:Object">[dt_Ledger]</InArgument>
+            </Assign.Value>
+          </Assign>
+        </Sequence>
+      </If.Then>
+      <If.Else>
+        <Sequence DisplayName="ResultsLedger Already Initialized" sap2010:WorkflowViewState.IdRef="Sequence_LOAP_MetaElse" />
+      </If.Else>
+    </If>
+    <Assign DisplayName="Assign useAssets" sap2010:WorkflowViewState.IdRef="Assign_LOAP_1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Boolean">[useAssets]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Boolean">[Convert.ToBoolean(io_Config("UseOrchestratorAssets"))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign folderPath" sap2010:WorkflowViewState.IdRef="Assign_LOAP_2">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[folderPath]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[io_Config("OrchestratorFolderPath").ToString.Trim]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign maxRetries" sap2010:WorkflowViewState.IdRef="Assign_LOAP_3">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Int32">[maxRetries]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Int32">[Math.Max(1, Convert.ToInt32(io_Config("MaxRetriesExternalCalls")))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign retryInterval" sap2010:WorkflowViewState.IdRef="Assign_LOAP_4">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:TimeSpan">[retryInterval]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:TimeSpan">[TimeSpan.FromSeconds(Math.Max(1, Convert.ToInt32(io_Config("RetryIntervalSeconds"))))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Build Performer Text Asset Map" sap2010:WorkflowViewState.IdRef="Assign_LOAP_5">
+      <Assign.To>
+        <OutArgument x:TypeArguments="scg:Dictionary(x:String, s:Tuple(x:String, x:String))">[assetMap]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="scg:Dictionary(x:String, s:Tuple(x:String, x:String))">[New Dictionary(Of String, Tuple(Of String, String)) From {{"QueueName", Tuple.Create(io_Config("AssetName_QueueName").ToString, io_Config("DefaultQueueName").ToString)}, {"InputReportPath", Tuple.Create(io_Config("AssetName_InputReportPath").ToString, io_Config("DefaultInputReportPath").ToString)}, {"OutputFolder", Tuple.Create(io_Config("AssetName_OutputFolder").ToString, io_Config("DefaultOutputFolder").ToString)}, {"ConsolidatedReportPath", Tuple.Create(io_Config("AssetName_ConsolidatedReportPath").ToString, io_Config("DefaultConsolidatedReportPath").ToString)}, {"SitesConfigJson", Tuple.Create(io_Config("AssetName_SitesConfigJson").ToString, String.Empty)}, {"EmailRecipients", Tuple.Create(io_Config("AssetName_EmailRecipients").ToString, io_Config("DefaultEmailRecipients").ToString)}, {"AlertRecipients", Tuple.Create(io_Config("AssetName_AlertRecipients").ToString, io_Config("DefaultAlertRecipients").ToString)}}]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:ForEach x:TypeArguments="scg:KeyValuePair(x:String, s:Tuple(x:String, x:String))" CurrentIndex="{x:Null}" DisplayName="For Each Performer Text Asset" sap2010:WorkflowViewState.IdRef="ForEach_LOAP_1" Values="[assetMap]">
+      <ui:ForEach.Body>
+        <ActivityAction x:TypeArguments="scg:KeyValuePair(x:String, s:Tuple(x:String, x:String))">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="scg:KeyValuePair(x:String, s:Tuple(x:String, x:String))" Name="entry" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Resolve Single Asset" sap2010:WorkflowViewState.IdRef="Sequence_LOAP_2">
+            <Assign DisplayName="Set Default Value" sap2010:WorkflowViewState.IdRef="Assign_LOAP_6">
+              <Assign.To>
+                <OutArgument x:TypeArguments="x:String">[assetValue]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="x:String">[entry.Value.Item2]</InArgument>
+              </Assign.Value>
+            </Assign>
+            <If Condition="[useAssets AndAlso Not String.IsNullOrWhiteSpace(entry.Value.Item1)]" DisplayName="If Orchestrator Assets Enabled" sap2010:WorkflowViewState.IdRef="If_LOAP_1">
+              <If.Then>
+                <TryCatch DisplayName="Try Get Text Asset" sap2010:WorkflowViewState.IdRef="TryCatch_LOAP_1">
+                  <TryCatch.Try>
+                    <ui:RetryScope DisplayName="Retry GetRobotAsset" sap2010:WorkflowViewState.IdRef="RetryScope_LOAP_1" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
+                      <ui:RetryScope.ActivityBody>
+                        <ActivityAction>
+                          <ui:GetRobotAsset TimeoutMS="{x:Null}" AssetName="[entry.Value.Item1]" CacheStrategy="None" DisplayName="Get Orchestrator Asset" FolderPath="[folderPath]" sap2010:WorkflowViewState.IdRef="GetRobotAsset_LOAP_1">
+                            <ui:GetRobotAsset.Value>
+                              <OutArgument x:TypeArguments="x:String">[assetValue]</OutArgument>
+                            </ui:GetRobotAsset.Value>
+                          </ui:GetRobotAsset>
+                        </ActivityAction>
+                      </ui:RetryScope.ActivityBody>
+                      <ui:RetryScope.Condition>
+                        <ActivityFunc x:TypeArguments="x:Boolean" />
+                      </ui:RetryScope.Condition>
+                    </ui:RetryScope>
+                  </TryCatch.Try>
+                  <TryCatch.Catches>
+                    <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_LOAP_1">
+                      <ActivityAction x:TypeArguments="s:Exception">
+                        <ActivityAction.Argument>
+                          <DelegateInArgument x:TypeArguments="s:Exception" Name="assetEx" />
+                        </ActivityAction.Argument>
+                        <Sequence DisplayName="Keep Fallback Value" sap2010:WorkflowViewState.IdRef="Sequence_LOAP_3">
+                          <ui:LogMessage DisplayName="Log Asset Load Fallback" sap2010:WorkflowViewState.IdRef="LogMessage_LOAP_1" Level="Warn" Message="[String.Format(&quot;[{0}] Could not load Asset '{1}' from '{2}': {3}. Using local Config fallback.&quot;, io_Config(&quot;logKey&quot;).ToString, entry.Value.Item1, folderPath, assetEx.Message)]" />
+                          <Assign DisplayName="Restore Default" sap2010:WorkflowViewState.IdRef="Assign_LOAP_7">
+                            <Assign.To>
+                              <OutArgument x:TypeArguments="x:String">[assetValue]</OutArgument>
+                            </Assign.To>
+                            <Assign.Value>
+                              <InArgument x:TypeArguments="x:String">[entry.Value.Item2]</InArgument>
+                            </Assign.Value>
+                          </Assign>
+                        </Sequence>
+                      </ActivityAction>
+                    </Catch>
+                  </TryCatch.Catches>
+                  <TryCatch.Finally>
+                    <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_LOAP_4" />
+                  </TryCatch.Finally>
+                </TryCatch>
+              </If.Then>
+              <If.Else>
+                <Sequence DisplayName="Keep Local Default" sap2010:WorkflowViewState.IdRef="Sequence_LOAP_5" />
+              </If.Else>
+            </If>
+            <Assign DisplayName="Store Resolved Asset" sap2010:WorkflowViewState.IdRef="Assign_LOAP_8">
+              <Assign.To>
+                <OutArgument x:TypeArguments="x:Object">[io_Config(entry.Key)]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="x:Object">[If(assetValue, String.Empty).Trim]</InArgument>
+              </Assign.Value>
+            </Assign>
+          </Sequence>
+        </ActivityAction>
+      </ui:ForEach.Body>
+    </ui:ForEach>
+    <Assign DisplayName="Default EnableEmail" sap2010:WorkflowViewState.IdRef="Assign_LOAP_Bool1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Boolean">[boolAssetValue]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Boolean">[Convert.ToBoolean(io_Config("DefaultEnableEmail"))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <If Condition="[useAssets AndAlso Not String.IsNullOrWhiteSpace(io_Config(&quot;AssetName_EnableEmail&quot;).ToString)]" DisplayName="Load EnableEmail Bool Asset" sap2010:WorkflowViewState.IdRef="If_LOAP_Bool">
+      <If.Then>
+        <TryCatch DisplayName="Try Get EnableEmail" sap2010:WorkflowViewState.IdRef="TryCatch_LOAP_Bool">
+          <TryCatch.Try>
+            <ui:GetRobotAsset TimeoutMS="{x:Null}" AssetName="[io_Config(&quot;AssetName_EnableEmail&quot;).ToString]" CacheStrategy="None" DisplayName="Get EnableEmail Bool Asset" FolderPath="[folderPath]" sap2010:WorkflowViewState.IdRef="GetRobotAsset_LOAP_Bool">
+              <ui:GetRobotAsset.Value>
+                <OutArgument x:TypeArguments="x:Boolean">[boolAssetValue]</OutArgument>
+              </ui:GetRobotAsset.Value>
+            </ui:GetRobotAsset>
+          </TryCatch.Try>
+          <TryCatch.Catches>
+            <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_LOAP_Bool">
+              <ActivityAction x:TypeArguments="s:Exception">
+                <ActivityAction.Argument>
+                  <DelegateInArgument x:TypeArguments="s:Exception" Name="exBool" />
+                </ActivityAction.Argument>
+                <ui:LogMessage DisplayName="Log EnableEmail Fallback" sap2010:WorkflowViewState.IdRef="LogMessage_LOAP_Bool" Level="Warn" Message="[String.Format(&quot;[{0}] Could not load Bool Asset '{1}': {2}. Using default ({3}).&quot;, io_Config(&quot;logKey&quot;).ToString, io_Config(&quot;AssetName_EnableEmail&quot;).ToString, exBool.Message, boolAssetValue.ToString)]" />
+              </ActivityAction>
+            </Catch>
+          </TryCatch.Catches>
+          <TryCatch.Finally>
+            <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_LOAP_BoolFin" />
+          </TryCatch.Finally>
+        </TryCatch>
+      </If.Then>
+      <If.Else>
+        <Sequence DisplayName="Keep Default EnableEmail" sap2010:WorkflowViewState.IdRef="Sequence_LOAP_BoolElse" />
+      </If.Else>
+    </If>
+    <Assign DisplayName="Store EnableEmail" sap2010:WorkflowViewState.IdRef="Assign_LOAP_Bool2">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Object">[io_Config("EnableEmail")]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Object">[boolAssetValue]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Resolve Absolute InputReportPath" sap2010:WorkflowViewState.IdRef="Assign_LOAP_Path1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Object">[io_Config("InputReportPath")]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Object">[Path.GetFullPath(If(String.IsNullOrWhiteSpace(io_Config("InputReportPath").ToString), io_Config("DefaultInputReportPath").ToString, io_Config("InputReportPath").ToString))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Resolve Absolute OutputFolder" sap2010:WorkflowViewState.IdRef="Assign_LOAP_Path2">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Object">[io_Config("OutputFolder")]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Object">[Path.GetFullPath(If(String.IsNullOrWhiteSpace(io_Config("OutputFolder").ToString), io_Config("DefaultOutputFolder").ToString, io_Config("OutputFolder").ToString))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Resolve Absolute ConsolidatedReportPath" sap2010:WorkflowViewState.IdRef="Assign_LOAP_Path3">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Object">[io_Config("ConsolidatedReportPath")]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Object">[Path.GetFullPath(If(String.IsNullOrWhiteSpace(io_Config("ConsolidatedReportPath").ToString), io_Config("DefaultConsolidatedReportPath").ToString, io_Config("ConsolidatedReportPath").ToString))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:CreateDirectory ContinueOnError="{x:Null}" Output="{x:Null}" DisplayName="Ensure Daily Output Directory Exists" sap2010:WorkflowViewState.IdRef="CreateDirectory_LOAP_1" Path="[io_Config(&quot;OutputFolder&quot;).ToString]" />
+    <ui:CreateDirectory ContinueOnError="{x:Null}" Output="{x:Null}" DisplayName="Ensure Consolidated Output Directory Exists" sap2010:WorkflowViewState.IdRef="CreateDirectory_LOAP_2" Path="[Path.GetDirectoryName(io_Config(&quot;ConsolidatedReportPath&quot;).ToString)]" />
+    <ui:LogMessage DisplayName="Log Performer Assets Ready" sap2010:WorkflowViewState.IdRef="LogMessage_LOAP_Summary" Level="Info" Message="[String.Format(&quot;[{0}] Performer assets ready. Queue='{1}', DailyOutput='{2}', Consolidated='{3}'.&quot;, io_Config(&quot;logKey&quot;).ToString, io_Config(&quot;QueueName&quot;).ToString, io_Config(&quot;OutputFolder&quot;).ToString, io_Config(&quot;ConsolidatedReportPath&quot;).ToString)]" />
+  </Sequence>
+</Activity>

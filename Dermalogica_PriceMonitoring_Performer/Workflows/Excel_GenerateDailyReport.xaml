@@ -1,0 +1,103 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Excel_GenerateDailyReport" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary containing OutputFolder, RunId, ResultsLedger, and logKey." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+    <x:Property sap2010:Annotation.AnnotationText="Full file path of the generated timestamped daily Excel report." Name="out_DailyReportPath" Type="OutArgument(x:String)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Excel_GenerateDailyReport_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>ClosedXML.Excel</x:String>
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Globalization</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>ClosedXML</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.Primitives</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Excel</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Generates the styled daily timestamped Pricing Report Excel file (RPA_InternetPriceMonitoring_Report_yyyyMMdd_HHmmss.xlsx) segmented by currency group, preserving product order, applying each country's currency symbol format, and highlighting any Out of Stock / Not Found / Invalid Price / Site Error cells." DisplayName="Excel_GenerateDailyReport" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="sd:DataTable" Name="dt_Ledger" />
+      <Variable x:TypeArguments="x:String" Name="outputFolder" />
+      <Variable x:TypeArguments="x:String" Name="runId" />
+    </Sequence.Variables>
+    <Assign DisplayName="Get ResultsLedger" sap2010:WorkflowViewState.IdRef="Assign_EGDR_1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="sd:DataTable">[dt_Ledger]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="sd:DataTable">[CType(in_Config("ResultsLedger"), System.Data.DataTable)]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Get OutputFolder" sap2010:WorkflowViewState.IdRef="Assign_EGDR_2">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[outputFolder]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[in_Config("OutputFolder").ToString.Trim]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Get RunId" sap2010:WorkflowViewState.IdRef="Assign_EGDR_3">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[runId]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("RunId"), in_Config("RunId").ToString.Trim, DateTime.Now.ToString("yyyyMMdd_HHmmss"))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Build Timestamped Daily Report Path" sap2010:WorkflowViewState.IdRef="Assign_EGDR_4">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[out_DailyReportPath]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[Path.Combine(outputFolder, String.Format("RPA_InternetPriceMonitoring_Report_{0}.xlsx", runId))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Creates the styled daily Pricing Report workbook with dynamic currency-grouped site columns, country currency number formatting, and clear status styling for exceptions." Code="If in_dtLedger Is Nothing OrElse in_dtLedger.Rows.Count = 0 Then&#xA;    Throw New System.InvalidOperationException(&quot;Cannot generate daily report: ResultsLedger is empty.&quot;)&#xA;End If&#xA;&#xA;Dim parentDir As String = System.IO.Path.GetDirectoryName(in_TargetPath)&#xA;If Not String.IsNullOrWhiteSpace(parentDir) AndAlso Not System.IO.Directory.Exists(parentDir) Then&#xA;    System.IO.Directory.CreateDirectory(parentDir)&#xA;End If&#xA;&#xA;' Collect distinct products ordered by RowIndex&#xA;Dim products = in_dtLedger.AsEnumerable() _&#xA;    .GroupBy(Function(r) r(&quot;SKU&quot;).ToString().Trim(), StringComparer.OrdinalIgnoreCase) _&#xA;    .Select(Function(g) New With {&#xA;        .RowIndex = g.Min(Function(x) Convert.ToInt32(x(&quot;RowIndex&quot;))),&#xA;        .SKU = g.Key,&#xA;        .Item = g.First()(&quot;Item&quot;).ToString().Trim(),&#xA;        .SizeOz = g.First()(&quot;SizeOz&quot;).ToString().Trim(),&#xA;        .SizeMl = g.First()(&quot;SizeMl&quot;).ToString().Trim()&#xA;    }) _&#xA;    .OrderBy(Function(p) p.RowIndex) _&#xA;    .ToList()&#xA;&#xA;' Collect distinct sites preserving discovery/config order, grouped by CurrencyGroup&#xA;Dim siteList = in_dtLedger.AsEnumerable() _&#xA;    .GroupBy(Function(r) r(&quot;SiteCode&quot;).ToString().Trim(), StringComparer.OrdinalIgnoreCase) _&#xA;    .Select(Function(g) New With {&#xA;        .SiteCode = g.Key,&#xA;        .SiteName = g.First()(&quot;SiteName&quot;).ToString().Trim(),&#xA;        .CurrencyGroup = g.First()(&quot;CurrencyGroup&quot;).ToString().Trim(),&#xA;        .CurrencySymbol = g.First()(&quot;CurrencySymbol&quot;).ToString().Trim()&#xA;    }) _&#xA;    .ToList()&#xA;&#xA;Dim currencyGroups = siteList.Select(Function(s) s.CurrencyGroup).Distinct(StringComparer.OrdinalIgnoreCase).ToList()&#xA;&#xA;Using wb As New ClosedXML.Excel.XLWorkbook()&#xA;    Dim ws = wb.Worksheets.Add(&quot;Pricing Report&quot;)&#xA;&#xA;    ' Title &amp; Run Timestamp&#xA;    ws.Cell(1, 2).Value = &quot;Pricing Report&quot;&#xA;    ws.Cell(1, 2).Style.Font.Bold = True&#xA;    ws.Cell(1, 2).Style.Font.FontSize = 14&#xA;    ws.Cell(2, 2).Value = &quot;Generated: &quot; &amp; DateTime.Now.ToString(&quot;yyyy-MM-dd HH:mm:ss&quot;)&#xA;    ws.Cell(2, 2).Style.Font.Italic = True&#xA;    ws.Cell(2, 2).Style.Font.FontColor = ClosedXML.Excel.XLColor.DimGray&#xA;&#xA;    ' Base Product Headers (Row 5, Columns B..E)&#xA;    Dim headerBg = ClosedXML.Excel.XLColor.FromHtml(&quot;#8FAADC&quot;)&#xA;    Dim baseHeaders As String() = {&quot;SKU&quot;, &quot;Item&quot;, &quot;Oz&quot;, &quot;ml&quot;}&#xA;    For i As Integer = 0 To baseHeaders.Length - 1&#xA;        Dim cIdx As Integer = 2 + i&#xA;        ws.Cell(4, cIdx).Style.Fill.BackgroundColor = headerBg&#xA;        ws.Cell(5, cIdx).Value = baseHeaders(i)&#xA;        ws.Cell(5, cIdx).Style.Font.Bold = True&#xA;        ws.Cell(5, cIdx).Style.Fill.BackgroundColor = headerBg&#xA;        ws.Cell(5, cIdx).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;        ws.Cell(5, cIdx).Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;    Next&#xA;&#xA;    ' Map dynamic site columns grouped by CurrencyGroup (with blank spacer column between groups, matching original template)&#xA;    Dim siteColMap As New System.Collections.Generic.Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)&#xA;    Dim currentCol As Integer = 6&#xA;    For gIdx As Integer = 0 To currencyGroups.Count - 1&#xA;        Dim grp As String = currencyGroups(gIdx)&#xA;        If gIdx &gt; 0 Then currentCol += 1 ' Spacer column between currency groups&#xA;        Dim grpSites = siteList.Where(Function(s) String.Equals(s.CurrencyGroup, grp, StringComparison.OrdinalIgnoreCase)).ToList()&#xA;        Dim grpStartCol As Integer = currentCol&#xA;        For Each s In grpSites&#xA;            siteColMap(s.SiteCode) = currentCol&#xA;            ws.Cell(4, currentCol).Style.Fill.BackgroundColor = headerBg&#xA;            ws.Cell(5, currentCol).Value = s.SiteName&#xA;            ws.Cell(5, currentCol).Style.Font.Bold = True&#xA;            ws.Cell(5, currentCol).Style.Fill.BackgroundColor = headerBg&#xA;            ws.Cell(5, currentCol).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;            ws.Cell(5, currentCol).Style.Alignment.WrapText = True&#xA;            ws.Cell(5, currentCol).Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;            currentCol += 1&#xA;        Next&#xA;        Dim grpEndCol As Integer = currentCol - 1&#xA;        ws.Cell(4, grpStartCol).Value = grp&#xA;        ws.Cell(4, grpStartCol).Style.Font.Bold = True&#xA;        ws.Cell(4, grpStartCol).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;        If grpEndCol &gt; grpStartCol Then&#xA;            ws.Range(4, grpStartCol, 4, grpEndCol).Merge()&#xA;        End If&#xA;        ws.Range(4, grpStartCol, 4, grpEndCol).Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;    Next&#xA;&#xA;    ' Lookup dictionary for fast (SKU|SiteCode) access&#xA;    Dim lookup As New System.Collections.Generic.Dictionary(Of String, System.Data.DataRow)(StringComparer.OrdinalIgnoreCase)&#xA;    For Each r As System.Data.DataRow In in_dtLedger.Rows&#xA;        lookup(r(&quot;SKU&quot;).ToString().Trim() &amp; &quot;|&quot; &amp; r(&quot;SiteCode&quot;).ToString().Trim()) = r&#xA;    Next&#xA;&#xA;    ' Write Product Rows (Row 6+)&#xA;    Dim rowNum As Integer = 6&#xA;    For Each prod In products&#xA;        ws.Cell(rowNum, 2).Value = prod.SKU&#xA;        ws.Cell(rowNum, 3).Value = prod.Item&#xA;        Dim dTmp As Double&#xA;        If Double.TryParse(prod.SizeOz, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, dTmp) Then&#xA;            ws.Cell(rowNum, 4).Value = dTmp&#xA;        Else&#xA;            ws.Cell(rowNum, 4).Value = prod.SizeOz&#xA;        End If&#xA;        If Double.TryParse(prod.SizeMl, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, dTmp) Then&#xA;            ws.Cell(rowNum, 5).Value = dTmp&#xA;        Else&#xA;            ws.Cell(rowNum, 5).Value = prod.SizeMl&#xA;        End If&#xA;        ws.Range(rowNum, 2, rowNum, 5).Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;        ws.Range(rowNum, 2, rowNum, 5).Style.Border.InsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;&#xA;        For Each s In siteList&#xA;            Dim cIdx As Integer = siteColMap(s.SiteCode)&#xA;            Dim cell = ws.Cell(rowNum, cIdx)&#xA;            Dim key As String = prod.SKU &amp; &quot;|&quot; &amp; s.SiteCode&#xA;            If lookup.ContainsKey(key) Then&#xA;                Dim r As System.Data.DataRow = lookup(key)&#xA;                Dim status As String = r(&quot;Status&quot;).ToString().Trim()&#xA;                Dim hasNum As Boolean = Convert.ToBoolean(r(&quot;HasNumericPrice&quot;))&#xA;                If String.Equals(status, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase) AndAlso hasNum Then&#xA;                    cell.Value = Convert.ToDouble(r(&quot;PriceNumeric&quot;))&#xA;                    Dim sym As String = s.CurrencySymbol.Replace(&quot;&quot;&quot;&quot;, &quot;&quot;)&#xA;                    cell.Style.NumberFormat.Format = &quot;&quot;&quot;&quot; &amp; sym &amp; &quot;&quot;&quot;#,##0.00&quot;&#xA;                    cell.Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Right&#xA;                Else&#xA;                    cell.Value = status&#xA;                    cell.Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;                    cell.Style.Font.Bold = True&#xA;                    If status.IndexOf(&quot;Out of Stock&quot;, StringComparison.OrdinalIgnoreCase) &gt;= 0 Then&#xA;                        cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#FFF2CC&quot;)&#xA;                        cell.Style.Font.FontColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#7F6000&quot;)&#xA;                    Else&#xA;                        cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#FCE4D6&quot;)&#xA;                        cell.Style.Font.FontColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#9C0006&quot;)&#xA;                    End If&#xA;                End If&#xA;            Else&#xA;                cell.Value = &quot;Not Processed&quot;&#xA;                cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#E7E6E6&quot;)&#xA;                cell.Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;            End If&#xA;            cell.Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;        Next&#xA;        rowNum += 1&#xA;    Next&#xA;&#xA;    ws.Columns().AdjustToContents()&#xA;    wb.SaveAs(in_TargetPath)&#xA;End Using" DisplayName="Build Timestamped Daily Pricing Report" sap2010:WorkflowViewState.IdRef="InvokeCode_EGDR_1">
+      <ui:InvokeCode.Arguments>
+        <InArgument x:TypeArguments="sd:DataTable" x:Key="in_dtLedger">[dt_Ledger]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_TargetPath">[out_DailyReportPath]</InArgument>
+      </ui:InvokeCode.Arguments>
+    </ui:InvokeCode>
+    <ui:LogMessage DisplayName="Log Daily Report Saved" sap2010:WorkflowViewState.IdRef="LogMessage_EGDR_1" Level="Info" Message="[String.Format(&quot;[{0}] Daily timestamped pricing report generated at: '{1}'.&quot;, in_Config(&quot;logKey&quot;).ToString, out_DailyReportPath)]" />
+  </Sequence>
+</Activity>
