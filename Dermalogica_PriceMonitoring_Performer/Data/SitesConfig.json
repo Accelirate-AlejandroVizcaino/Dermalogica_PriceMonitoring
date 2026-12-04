@@ -1,0 +1,42 @@
+[
+  {
+    "SiteCode": "US",
+    "SiteName": "US",
+    "CurrencyGroup": "USD",
+    "CurrencyCode": "USD",
+    "CurrencySymbol": "$",
+    "UnitType": "Oz",
+    "BaseUrl": "https://www.dermalogica.com",
+    "Enabled": true
+  },
+  {
+    "SiteCode": "UK",
+    "SiteName": "Dermalogica UK.com",
+    "CurrencyGroup": "GBP",
+    "CurrencyCode": "GBP",
+    "CurrencySymbol": "£",
+    "UnitType": "ml",
+    "BaseUrl": "https://www.dermalogica.co.uk",
+    "Enabled": true
+  },
+  {
+    "SiteCode": "FR",
+    "SiteName": "Dermalogica France",
+    "CurrencyGroup": "EURO",
+    "CurrencyCode": "EUR",
+    "CurrencySymbol": "€",
+    "UnitType": "ml",
+    "BaseUrl": "https://dermalogica.fr",
+    "Enabled": true
+  },
+  {
+    "SiteCode": "IT",
+    "SiteName": "Dermalogica Italy",
+    "CurrencyGroup": "EURO",
+    "CurrencyCode": "EUR",
+    "CurrencySymbol": "€",
+    "UnitType": "ml",
+    "BaseUrl": "https://www.dermalogica.it",
+    "Enabled": true
+  }
+]

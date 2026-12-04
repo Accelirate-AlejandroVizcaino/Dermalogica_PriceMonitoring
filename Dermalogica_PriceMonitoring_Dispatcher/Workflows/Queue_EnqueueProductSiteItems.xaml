@@ -1,0 +1,237 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Queue_EnqueueProductSiteItems" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="1-based row sequence preserving original Excel product order." Name="in_RowIndex" Type="InArgument(x:Int32)" />
+    <x:Property sap2010:Annotation.AnnotationText="Product SKU code." Name="in_SKU" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Product Item name." Name="in_Item" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Product size in Oz (for US storefront)." Name="in_SizeOz" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Product size in ml (for UK/FR/IT/EU storefronts)." Name="in_SizeMl" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary containing QueueName, OrchestratorFolderPath, dt_ActiveSites, RunId, RunDate, and retry settings." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+    <x:Property sap2010:Annotation.AnnotationText="Total count of new queue items added for this product across active sites." Name="out_ItemsAdded" Type="OutArgument(x:Int32)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Queue_EnqueueProductSiteItems_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.Primitives</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.UiAutomation.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Enqueues one Orchestrator Queue Item per enabled Dermalogica regional website for the current product using deterministic Reference (&lt;RunDate&gt;_&lt;SKU&gt;_&lt;SiteCode&gt;) with active-item deduplication and RetryScope protection." DisplayName="Queue_EnqueueProductSiteItems" sap2010:WorkflowViewState.IdRef="Sequence_QEPS_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="sd:DataTable" Name="dt_ActiveSites" />
+      <Variable x:TypeArguments="x:String" Name="queueName" />
+      <Variable x:TypeArguments="x:String" Name="folderPath" />
+      <Variable x:TypeArguments="x:String" Name="runId" />
+      <Variable x:TypeArguments="x:String" Name="runDate" />
+      <Variable x:TypeArguments="x:Int32" Name="maxRetries" />
+      <Variable x:TypeArguments="x:TimeSpan" Name="retryInterval" />
+      <Variable x:TypeArguments="x:Boolean" Name="skipQueueUpload" />
+      <Variable x:TypeArguments="x:String" Name="queueReference" />
+      <Variable x:TypeArguments="scg:IEnumerable(ui:QueueItem)" Name="existingItems" />
+    </Sequence.Variables>
+    <Assign DisplayName="Initialize out_ItemsAdded" sap2010:WorkflowViewState.IdRef="Assign_QEPS_1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Int32">[out_ItemsAdded]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Int32">0</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Retrieve dt_ActiveSites" sap2010:WorkflowViewState.IdRef="Assign_QEPS_2">
+      <Assign.To>
+        <OutArgument x:TypeArguments="sd:DataTable">[dt_ActiveSites]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="sd:DataTable">[CType(in_Config("dt_ActiveSites"), System.Data.DataTable)]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign queueName" sap2010:WorkflowViewState.IdRef="Assign_QEPS_3">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[queueName]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[in_Config("QueueName").ToString.Trim]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign folderPath" sap2010:WorkflowViewState.IdRef="Assign_QEPS_4">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[folderPath]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[in_Config("OrchestratorFolderPath").ToString.Trim]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign runId" sap2010:WorkflowViewState.IdRef="Assign_QEPS_5">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[runId]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[in_Config("RunId").ToString.Trim]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign runDate" sap2010:WorkflowViewState.IdRef="Assign_QEPS_6">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[runDate]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[in_Config("RunDate").ToString.Trim]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign maxRetries" sap2010:WorkflowViewState.IdRef="Assign_QEPS_7">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Int32">[maxRetries]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Int32">[Math.Max(1, Convert.ToInt32(in_Config("MaxRetriesExternalCalls")))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign retryInterval" sap2010:WorkflowViewState.IdRef="Assign_QEPS_8">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:TimeSpan">[retryInterval]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:TimeSpan">[TimeSpan.FromSeconds(Math.Max(1, Convert.ToInt32(in_Config("RetryIntervalSeconds"))))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Assign skipQueueUpload" sap2010:WorkflowViewState.IdRef="Assign_QEPS_9">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:Boolean">[skipQueueUpload]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:Boolean">[Convert.ToBoolean(in_Config("SkipQueueUpload"))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:ForEach x:TypeArguments="sd:DataRow" CurrentIndex="{x:Null}" DisplayName="For Each Active Regional Site" sap2010:WorkflowViewState.IdRef="ForEach_QEPS_1" Values="[dt_ActiveSites.Rows.Cast(Of System.Data.DataRow)()]">
+      <ui:ForEach.Body>
+        <ActivityAction x:TypeArguments="sd:DataRow">
+          <ActivityAction.Argument>
+            <DelegateInArgument x:TypeArguments="sd:DataRow" Name="siteRow" />
+          </ActivityAction.Argument>
+          <Sequence DisplayName="Enqueue Single Product x Site Item" sap2010:WorkflowViewState.IdRef="Sequence_QEPS_2">
+            <Assign DisplayName="Build Deterministic Daily Reference" sap2010:WorkflowViewState.IdRef="Assign_QEPS_10">
+              <Assign.To>
+                <OutArgument x:TypeArguments="x:String">[queueReference]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="x:String">[String.Format("{0}_{1}_{2}", runDate.Replace("-", ""), in_SKU.Trim, siteRow("SiteCode").ToString.Trim)]</InArgument>
+              </Assign.Value>
+            </Assign>
+            <If Condition="[skipQueueUpload]" DisplayName="If SkipQueueUpload Enabled (Dry-Run Mode)" sap2010:WorkflowViewState.IdRef="If_QEPS_1">
+              <If.Then>
+                <Sequence DisplayName="Log Simulated Enqueue" sap2010:WorkflowViewState.IdRef="Sequence_QEPS_3">
+                  <ui:LogMessage DisplayName="Log Dry-Run Queue Item" sap2010:WorkflowViewState.IdRef="LogMessage_QEPS_1" Level="Info" Message="[String.Format(&quot;[{0}] SkipQueueUpload=True. Simulated QueueItem Reference='{1}' | Item='{2}' | Site='{3}' ({4}).&quot;, in_Config(&quot;logKey&quot;).ToString, queueReference, in_Item, siteRow(&quot;SiteName&quot;).ToString, siteRow(&quot;BaseUrl&quot;).ToString)]" />
+                  <Assign DisplayName="Increment out_ItemsAdded (DryRun)" sap2010:WorkflowViewState.IdRef="Assign_QEPS_11">
+                    <Assign.To>
+                      <OutArgument x:TypeArguments="x:Int32">[out_ItemsAdded]</OutArgument>
+                    </Assign.To>
+                    <Assign.Value>
+                      <InArgument x:TypeArguments="x:Int32">[out_ItemsAdded + 1]</InArgument>
+                    </Assign.Value>
+                  </Assign>
+                </Sequence>
+              </If.Then>
+              <If.Else>
+                <Sequence DisplayName="Deduplicate and Enqueue to Orchestrator" sap2010:WorkflowViewState.IdRef="Sequence_QEPS_4">
+                  <ui:RetryScope LogRetriedExceptions="{x:Null}" RetriedExceptionsLogLevel="{x:Null}" DisplayName="Retry GetQueueItems Deduplication" sap2010:WorkflowViewState.IdRef="RetryScope_QEPS_1" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
+                    <ui:RetryScope.ActivityBody>
+                      <ActivityAction>
+                        <ui:GetQueueItems Duration="{x:Null}" From="{x:Null}" Priority="{x:Null}" Skip="{x:Null}" TimeoutMS="{x:Null}" To="{x:Null}" DisplayName="Check Existing Queue Item by Reference" FilterStrategy="Equals" FolderPath="[folderPath]" sap2010:WorkflowViewState.IdRef="GetQueueItems_QEPS_1" QueueItemStates="New, InProgress, Successful" QueueName="[queueName]" Reference="[queueReference]" Result="[existingItems]" Top="1" />
+                      </ActivityAction>
+                    </ui:RetryScope.ActivityBody>
+                    <ui:RetryScope.Condition>
+                      <ActivityFunc x:TypeArguments="x:Boolean" />
+                    </ui:RetryScope.Condition>
+                  </ui:RetryScope>
+                  <If Condition="[existingItems IsNot Nothing AndAlso existingItems.Any()]" DisplayName="If Duplicate Item Exists Today" sap2010:WorkflowViewState.IdRef="If_QEPS_2">
+                    <If.Then>
+                      <ui:LogMessage DisplayName="Log Duplicate Reference Skipped" sap2010:WorkflowViewState.IdRef="LogMessage_QEPS_2" Level="Warn" Message="[String.Format(&quot;[{0}] Queue item Reference='{1}' already exists in '{2}' for today. Skipping duplicate.&quot;, in_Config(&quot;logKey&quot;).ToString, queueReference, queueName)]" />
+                    </If.Then>
+                    <If.Else>
+                      <Sequence DisplayName="Add Queue Item" sap2010:WorkflowViewState.IdRef="Sequence_QEPS_5">
+                        <ui:RetryScope LogRetriedExceptions="{x:Null}" RetriedExceptionsLogLevel="{x:Null}" DisplayName="Retry AddQueueItem" sap2010:WorkflowViewState.IdRef="RetryScope_QEPS_2" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
+                          <ui:RetryScope.ActivityBody>
+                            <ActivityAction>
+                              <ui:AddQueueItem TimeoutMS="{x:Null}" DisplayName="Add Product x Site to Queue" FolderPath="[folderPath]" sap2010:WorkflowViewState.IdRef="AddQueueItem_QEPS_1" Priority="Normal" QueueType="[queueName]" Reference="[queueReference]">
+                                <ui:AddQueueItem.ItemInformation>
+                                  <InArgument x:TypeArguments="x:String" x:Key="RunId">[runId]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="RunDate">[runDate]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="RowIndex">[in_RowIndex.ToString]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="SKU">[in_SKU.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="Item">[in_Item.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="SizeOz">[in_SizeOz.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="SizeMl">[in_SizeMl.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="SiteCode">[siteRow("SiteCode").ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="SiteName">[siteRow("SiteName").ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="CurrencyGroup">[siteRow("CurrencyGroup").ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="CurrencyCode">[siteRow("CurrencyCode").ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="CurrencySymbol">[siteRow("CurrencySymbol").ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="UnitType">[siteRow("UnitType").ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="SiteUrl">[siteRow("BaseUrl").ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="DispatcherLogKey">[in_Config("logKey").ToString]</InArgument>
+                                </ui:AddQueueItem.ItemInformation>
+                              </ui:AddQueueItem>
+                            </ActivityAction>
+                          </ui:RetryScope.ActivityBody>
+                          <ui:RetryScope.Condition>
+                            <ActivityFunc x:TypeArguments="x:Boolean" />
+                          </ui:RetryScope.Condition>
+                        </ui:RetryScope>
+                        <Assign DisplayName="Increment out_ItemsAdded" sap2010:WorkflowViewState.IdRef="Assign_QEPS_12">
+                          <Assign.To>
+                            <OutArgument x:TypeArguments="x:Int32">[out_ItemsAdded]</OutArgument>
+                          </Assign.To>
+                          <Assign.Value>
+                            <InArgument x:TypeArguments="x:Int32">[out_ItemsAdded + 1]</InArgument>
+                          </Assign.Value>
+                        </Assign>
+                        <ui:LogMessage DisplayName="Log Item Enqueued" sap2010:WorkflowViewState.IdRef="LogMessage_QEPS_3" Level="Info" Message="[String.Format(&quot;[{0}] Enqueued Reference='{1}' | SKU='{2}' ({3}) | Site='{4}'.&quot;, in_Config(&quot;logKey&quot;).ToString, queueReference, in_SKU, in_Item, siteRow(&quot;SiteCode&quot;).ToString)]" />
+                      </Sequence>
+                    </If.Else>
+                  </If>
+                </Sequence>
+              </If.Else>
+            </If>
+          </Sequence>
+        </ActivityAction>
+      </ui:ForEach.Body>
+    </ui:ForEach>
+  </Sequence>
+</Activity>

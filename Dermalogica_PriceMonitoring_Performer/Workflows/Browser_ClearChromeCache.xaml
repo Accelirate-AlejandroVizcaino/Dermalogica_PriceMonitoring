@@ -1,0 +1,83 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Browser_ClearChromeCache" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary containing ClearChromeCacheOnInit and logKey." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Browser_ClearChromeCache_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Diagnostics</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Diagnostics.Process</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Satisfies the business requirement to clear Google Chrome browser cache (All Time) prior to price extraction. Safely closes Chrome and removes Cache, Code Cache, and GPUCache files from the default Chrome profile without brittle Shadow-DOM UI selectors." DisplayName="Browser_ClearChromeCache" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:Int32" Name="filesCleared" />
+    </Sequence.Variables>
+    <If Condition="[Not in_Config.ContainsKey(&quot;ClearChromeCacheOnInit&quot;) OrElse Convert.ToBoolean(in_Config(&quot;ClearChromeCacheOnInit&quot;))]" DisplayName="If ClearChromeCacheOnInit Enabled" sap2010:WorkflowViewState.IdRef="If_BCCC_1">
+      <If.Then>
+        <Sequence DisplayName="Close Chrome and Clear Cache Directories" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_2">
+          <TryCatch DisplayName="Try Kill Chrome" sap2010:WorkflowViewState.IdRef="TryCatch_BCCC_1">
+            <TryCatch.Try>
+              <ui:KillProcess AppliesTo="{x:Null}" Process="{x:Null}" ContinueOnError="True" DisplayName="Kill Chrome Process" sap2010:WorkflowViewState.IdRef="KillProcess_BCCC_1" ProcessName="chrome" />
+            </TryCatch.Try>
+            <TryCatch.Catches>
+              <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_BCCC_1">
+                <ActivityAction x:TypeArguments="s:Exception">
+                  <ActivityAction.Argument>
+                    <DelegateInArgument x:TypeArguments="s:Exception" Name="ex" />
+                  </ActivityAction.Argument>
+                  <ui:LogMessage DisplayName="Log Chrome Kill Trace" sap2010:WorkflowViewState.IdRef="LogMessage_BCCC_1" Level="Trace" Message="[&quot;Chrome kill note: &quot; + ex.Message]" />
+                </ActivityAction>
+              </Catch>
+            </TryCatch.Catches>
+            <TryCatch.Finally>
+              <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_3" />
+            </TryCatch.Finally>
+          </TryCatch>
+          <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Removes cached files from Google Chrome User Data\Default cache directories (Cache, Cache_Data, Code Cache, GPUCache) safely ignoring any locked files." Code="Dim localApp As String = System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData)&#xA;Dim defaultProfile As String = System.IO.Path.Combine(localApp, &quot;Google&quot;, &quot;Chrome&quot;, &quot;User Data&quot;, &quot;Default&quot;)&#xA;Dim targets As String() = {&#xA;    System.IO.Path.Combine(defaultProfile, &quot;Cache&quot;),&#xA;    System.IO.Path.Combine(defaultProfile, &quot;Code Cache&quot;),&#xA;    System.IO.Path.Combine(defaultProfile, &quot;GPUCache&quot;)&#xA;}&#xA;Dim count As Integer = 0&#xA;For Each dirPath As String In targets&#xA;    If Not System.IO.Directory.Exists(dirPath) Then Continue For&#xA;    Try&#xA;        For Each f As String In System.IO.Directory.GetFiles(dirPath, &quot;*&quot;, System.IO.SearchOption.AllDirectories)&#xA;            Try&#xA;                System.IO.File.Delete(f)&#xA;                count += 1&#xA;            Catch&#xA;                ' Ignore locked cache entries&#xA;            End Try&#xA;        Next&#xA;    Catch&#xA;        ' Ignore directory access restrictions&#xA;    End Try&#xA;Next&#xA;out_FilesCleared = count" DisplayName="Delete Chrome Cache Files" sap2010:WorkflowViewState.IdRef="InvokeCode_BCCC_1">
+            <ui:InvokeCode.Arguments>
+              <OutArgument x:TypeArguments="x:Int32" x:Key="out_FilesCleared">[filesCleared]</OutArgument>
+            </ui:InvokeCode.Arguments>
+          </ui:InvokeCode>
+          <ui:LogMessage DisplayName="Log Chrome Cache Cleared" sap2010:WorkflowViewState.IdRef="LogMessage_BCCC_2" Level="Info" Message="[String.Format(&quot;[{0}] Cleared Google Chrome cache (All Time). Removed {1} cached file(s).&quot;, in_Config(&quot;logKey&quot;).ToString, filesCleared.ToString)]" />
+        </Sequence>
+      </If.Then>
+      <If.Else>
+        <ui:LogMessage DisplayName="Log Chrome Cache Clear Skipped" sap2010:WorkflowViewState.IdRef="LogMessage_BCCC_3" Level="Info" Message="[String.Format(&quot;[{0}] Chrome cache clearing skipped (ClearChromeCacheOnInit=False).&quot;, in_Config(&quot;logKey&quot;).ToString)]" />
+      </If.Else>
+    </If>
+  </Sequence>
+</Activity>

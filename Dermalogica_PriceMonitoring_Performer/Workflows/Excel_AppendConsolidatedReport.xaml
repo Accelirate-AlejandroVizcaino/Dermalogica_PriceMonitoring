@@ -1,0 +1,107 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Excel_AppendConsolidatedReport" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary containing ConsolidatedReportPath, ConsolidatedSheetName, ResultsLedger, RunDate, and logKey." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+    <x:Property sap2010:Annotation.AnnotationText="Full path of the updated single-sheet historical consolidated Excel workbook." Name="out_ConsolidatedPath" Type="OutArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Number of product rows appended for today's execution." Name="out_RowsAppended" Type="OutArgument(x:Int32)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Excel_AppendConsolidatedReport_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>ClosedXML.Excel</x:String>
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Globalization</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>ClosedXML</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.Primitives</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Excel</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Creates or appends daily price monitoring results to the single-sheet Consolidated Report workbook with a filterable Date column, AutoFilter enabled, dynamic site columns with country currency symbols, RowStatus (Complete/Partial), and Notes." DisplayName="Excel_AppendConsolidatedReport" sap2010:WorkflowViewState.IdRef="Sequence_EACR_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="sd:DataTable" Name="dt_Ledger" />
+      <Variable x:TypeArguments="x:String" Name="sheetName" />
+      <Variable x:TypeArguments="x:String" Name="runDate" />
+    </Sequence.Variables>
+    <Assign DisplayName="Get ResultsLedger" sap2010:WorkflowViewState.IdRef="Assign_EACR_1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="sd:DataTable">[dt_Ledger]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="sd:DataTable">[CType(in_Config("ResultsLedger"), System.Data.DataTable)]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Get ConsolidatedReportPath" sap2010:WorkflowViewState.IdRef="Assign_EACR_2">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[out_ConsolidatedPath]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[in_Config("ConsolidatedReportPath").ToString.Trim]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Get ConsolidatedSheetName" sap2010:WorkflowViewState.IdRef="Assign_EACR_3">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[sheetName]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("ConsolidatedSheetName"), in_Config("ConsolidatedSheetName").ToString.Trim, "Consolidated Report")]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <Assign DisplayName="Get RunDate" sap2010:WorkflowViewState.IdRef="Assign_EACR_4">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[runDate]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("RunDate"), in_Config("RunDate").ToString.Trim, DateTime.Now.ToString("yyyy-MM-dd"))]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Creates or opens the single-sheet Consolidated Report workbook, ensures dynamic site columns exist, appends today's product rows with Date + RunTimestamp + RowStatus + Notes, and enables Excel AutoFilter on Row 1." Code="If in_dtLedger Is Nothing OrElse in_dtLedger.Rows.Count = 0 Then&#xA;    out_RowsAppended = 0&#xA;    Return&#xA;End If&#xA;&#xA;Dim parentDir As String = System.IO.Path.GetDirectoryName(in_ConsolidatedPath)&#xA;If Not String.IsNullOrWhiteSpace(parentDir) AndAlso Not System.IO.Directory.Exists(parentDir) Then&#xA;    System.IO.Directory.CreateDirectory(parentDir)&#xA;End If&#xA;&#xA;Dim products = in_dtLedger.AsEnumerable() _&#xA;    .GroupBy(Function(r) r(&quot;SKU&quot;).ToString().Trim(), StringComparer.OrdinalIgnoreCase) _&#xA;    .Select(Function(g) New With {&#xA;        .RowIndex = g.Min(Function(x) Convert.ToInt32(x(&quot;RowIndex&quot;))),&#xA;        .SKU = g.Key,&#xA;        .Item = g.First()(&quot;Item&quot;).ToString().Trim(),&#xA;        .SizeOz = g.First()(&quot;SizeOz&quot;).ToString().Trim(),&#xA;        .SizeMl = g.First()(&quot;SizeMl&quot;).ToString().Trim()&#xA;    }) _&#xA;    .OrderBy(Function(p) p.RowIndex) _&#xA;    .ToList()&#xA;&#xA;Dim siteList = in_dtLedger.AsEnumerable() _&#xA;    .GroupBy(Function(r) r(&quot;SiteCode&quot;).ToString().Trim(), StringComparer.OrdinalIgnoreCase) _&#xA;    .Select(Function(g) New With {&#xA;        .SiteCode = g.Key,&#xA;        .SiteName = g.First()(&quot;SiteName&quot;).ToString().Trim(),&#xA;        .CurrencySymbol = g.First()(&quot;CurrencySymbol&quot;).ToString().Trim()&#xA;    }) _&#xA;    .ToList()&#xA;&#xA;Dim lookup As New System.Collections.Generic.Dictionary(Of String, System.Data.DataRow)(StringComparer.OrdinalIgnoreCase)&#xA;For Each r As System.Data.DataRow In in_dtLedger.Rows&#xA;    lookup(r(&quot;SKU&quot;).ToString().Trim() &amp; &quot;|&quot; &amp; r(&quot;SiteCode&quot;).ToString().Trim()) = r&#xA;Next&#xA;&#xA;Dim wb As ClosedXML.Excel.XLWorkbook = Nothing&#xA;Dim isNew As Boolean = Not System.IO.File.Exists(in_ConsolidatedPath)&#xA;Try&#xA;    wb = If(isNew, New ClosedXML.Excel.XLWorkbook(), New ClosedXML.Excel.XLWorkbook(in_ConsolidatedPath))&#xA;    Dim ws As ClosedXML.Excel.IXLWorksheet = Nothing&#xA;    If wb.Worksheets.Contains(in_SheetName) Then&#xA;        ws = wb.Worksheet(in_SheetName)&#xA;    Else&#xA;        ws = wb.Worksheets.Add(in_SheetName)&#xA;        isNew = True&#xA;    End If&#xA;&#xA;    Dim headerBg = ClosedXML.Excel.XLColor.FromHtml(&quot;#1F4E78&quot;)&#xA;    Dim colMap As New System.Collections.Generic.Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)&#xA;&#xA;    If isNew OrElse ws.LastRowUsed() Is Nothing Then&#xA;        Dim initialCols As New System.Collections.Generic.List(Of String) From {&quot;Date&quot;, &quot;RunTimestamp&quot;, &quot;SKU&quot;, &quot;Item&quot;, &quot;Oz&quot;, &quot;ml&quot;}&#xA;        For Each s In siteList&#xA;            initialCols.Add(s.SiteName)&#xA;        Next&#xA;        initialCols.Add(&quot;RowStatus&quot;)&#xA;        initialCols.Add(&quot;Notes&quot;)&#xA;        For i As Integer = 0 To initialCols.Count - 1&#xA;            Dim c As Integer = i + 1&#xA;            ws.Cell(1, c).Value = initialCols(i)&#xA;            ws.Cell(1, c).Style.Font.Bold = True&#xA;            ws.Cell(1, c).Style.Font.FontColor = ClosedXML.Excel.XLColor.White&#xA;            ws.Cell(1, c).Style.Fill.BackgroundColor = headerBg&#xA;            ws.Cell(1, c).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;            colMap(initialCols(i)) = c&#xA;        Next&#xA;        ws.SheetView.FreezeRows(1)&#xA;    Else&#xA;        Dim lastCol As Integer = ws.LastColumnUsed().ColumnNumber()&#xA;        For c As Integer = 1 To lastCol&#xA;            Dim h As String = ws.Cell(1, c).GetString().Trim()&#xA;            If Not String.IsNullOrWhiteSpace(h) AndAlso Not colMap.ContainsKey(h) Then&#xA;                colMap(h) = c&#xA;            End If&#xA;        Next&#xA;        ' Dynamically append any newly configured site columns not yet in consolidated sheet&#xA;        For Each s In siteList&#xA;            If Not colMap.ContainsKey(s.SiteName) Then&#xA;                lastCol += 1&#xA;                ws.Cell(1, lastCol).Value = s.SiteName&#xA;                ws.Cell(1, lastCol).Style.Font.Bold = True&#xA;                ws.Cell(1, lastCol).Style.Font.FontColor = ClosedXML.Excel.XLColor.White&#xA;                ws.Cell(1, lastCol).Style.Fill.BackgroundColor = headerBg&#xA;                ws.Cell(1, lastCol).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;                colMap(s.SiteName) = lastCol&#xA;            End If&#xA;        Next&#xA;    End If&#xA;&#xA;    Dim nextRow As Integer = If(ws.LastRowUsed() IsNot Nothing, ws.LastRowUsed().RowNumber() + 1, 2)&#xA;    Dim runTs As String = DateTime.Now.ToString(&quot;yyyy-MM-dd HH:mm:ss&quot;)&#xA;    Dim parsedDate As DateTime&#xA;    Dim hasDate As Boolean = DateTime.TryParseExact(in_RunDate, &quot;yyyy-MM-dd&quot;, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, parsedDate)&#xA;    Dim appended As Integer = 0&#xA;&#xA;    For Each prod In products&#xA;        If hasDate Then&#xA;            ws.Cell(nextRow, colMap(&quot;Date&quot;)).Value = parsedDate&#xA;            ws.Cell(nextRow, colMap(&quot;Date&quot;)).Style.DateFormat.Format = &quot;yyyy-MM-dd&quot;&#xA;        Else&#xA;            ws.Cell(nextRow, colMap(&quot;Date&quot;)).Value = in_RunDate&#xA;        End If&#xA;        ws.Cell(nextRow, colMap(&quot;RunTimestamp&quot;)).Value = runTs&#xA;        ws.Cell(nextRow, colMap(&quot;SKU&quot;)).Value = prod.SKU&#xA;        ws.Cell(nextRow, colMap(&quot;Item&quot;)).Value = prod.Item&#xA;        Dim dTmp As Double&#xA;        If Double.TryParse(prod.SizeOz, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, dTmp) Then&#xA;            ws.Cell(nextRow, colMap(&quot;Oz&quot;)).Value = dTmp&#xA;        Else&#xA;            ws.Cell(nextRow, colMap(&quot;Oz&quot;)).Value = prod.SizeOz&#xA;        End If&#xA;        If Double.TryParse(prod.SizeMl, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, dTmp) Then&#xA;            ws.Cell(nextRow, colMap(&quot;ml&quot;)).Value = dTmp&#xA;        Else&#xA;            ws.Cell(nextRow, colMap(&quot;ml&quot;)).Value = prod.SizeMl&#xA;        End If&#xA;&#xA;        Dim rowIssues As New System.Collections.Generic.List(Of String)()&#xA;        For Each s In siteList&#xA;            Dim cell = ws.Cell(nextRow, colMap(s.SiteName))&#xA;            Dim key As String = prod.SKU &amp; &quot;|&quot; &amp; s.SiteCode&#xA;            If lookup.ContainsKey(key) Then&#xA;                Dim r As System.Data.DataRow = lookup(key)&#xA;                Dim status As String = r(&quot;Status&quot;).ToString().Trim()&#xA;                Dim hasNum As Boolean = Convert.ToBoolean(r(&quot;HasNumericPrice&quot;))&#xA;                If String.Equals(status, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase) AndAlso hasNum Then&#xA;                    cell.Value = Convert.ToDouble(r(&quot;PriceNumeric&quot;))&#xA;                    Dim sym As String = s.CurrencySymbol.Replace(&quot;&quot;&quot;&quot;, &quot;&quot;)&#xA;                    cell.Style.NumberFormat.Format = &quot;&quot;&quot;&quot; &amp; sym &amp; &quot;&quot;&quot;#,##0.00&quot;&#xA;                Else&#xA;                    cell.Value = status&#xA;                    cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#FCE4D6&quot;)&#xA;                    rowIssues.Add(s.SiteCode &amp; &quot;: &quot; &amp; status)&#xA;                End If&#xA;            Else&#xA;                cell.Value = &quot;Not Processed&quot;&#xA;                rowIssues.Add(s.SiteCode &amp; &quot;: Not Processed&quot;)&#xA;            End If&#xA;        Next&#xA;&#xA;        If colMap.ContainsKey(&quot;RowStatus&quot;) Then&#xA;            ws.Cell(nextRow, colMap(&quot;RowStatus&quot;)).Value = If(rowIssues.Count = 0, &quot;Complete&quot;, &quot;Partial&quot;)&#xA;        End If&#xA;        If colMap.ContainsKey(&quot;Notes&quot;) Then&#xA;            ws.Cell(nextRow, colMap(&quot;Notes&quot;)).Value = String.Join(&quot;; &quot;, rowIssues)&#xA;        End If&#xA;        nextRow += 1&#xA;        appended += 1&#xA;    Next&#xA;&#xA;    Dim finalRow As Integer = ws.LastRowUsed().RowNumber()&#xA;    Dim finalCol As Integer = ws.LastColumnUsed().ColumnNumber()&#xA;    ws.Range(1, 1, finalRow, finalCol).SetAutoFilter(True)&#xA;    ws.Columns().AdjustToContents()&#xA;    wb.SaveAs(in_ConsolidatedPath)&#xA;    out_RowsAppended = appended&#xA;Finally&#xA;    If wb IsNot Nothing Then wb.Dispose()&#xA;End Try" DisplayName="Append Daily Rows to Single-Sheet Consolidated Report" sap2010:WorkflowViewState.IdRef="InvokeCode_EACR_1">
+      <ui:InvokeCode.Arguments>
+        <InArgument x:TypeArguments="sd:DataTable" x:Key="in_dtLedger">[dt_Ledger]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_ConsolidatedPath">[out_ConsolidatedPath]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_SheetName">[sheetName]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_RunDate">[runDate]</InArgument>
+        <OutArgument x:TypeArguments="x:Int32" x:Key="out_RowsAppended">[out_RowsAppended]</OutArgument>
+      </ui:InvokeCode.Arguments>
+    </ui:InvokeCode>
+    <ui:LogMessage DisplayName="Log Consolidated Report Appended" sap2010:WorkflowViewState.IdRef="LogMessage_EACR_1" Level="Info" Message="[String.Format(&quot;[{0}] Appended {1} row(s) for Date '{2}' into single-sheet Consolidated Report '{3}'.&quot;, in_Config(&quot;logKey&quot;).ToString, out_RowsAppended.ToString, runDate, out_ConsolidatedPath)]" />
+  </Sequence>
+</Activity>

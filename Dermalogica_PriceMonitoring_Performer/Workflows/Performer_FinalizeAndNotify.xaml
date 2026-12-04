@@ -1,0 +1,106 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Performer_FinalizeAndNotify" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary containing ResultsLedger, output paths, and email settings." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+    <x:Property sap2010:Annotation.AnnotationText="Optional fatal System Exception from REFramework Main state machine." Name="in_FatalException" Type="InArgument(s:Exception)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Performer_FinalizeAndNotify_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.Primitives</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Invoked in Performer End Process state: generates the Daily Timestamped Excel Report, appends rows to the single-sheet Consolidated Report, and sends the Outlook executive/partial-alert email." DisplayName="Performer_FinalizeAndNotify" sap2010:WorkflowViewState.IdRef="Sequence_PFN_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="sd:DataTable" Name="dt_Ledger" />
+      <Variable x:TypeArguments="x:String" Name="dailyReportPath" />
+      <Variable x:TypeArguments="x:String" Name="consolidatedReportPath" />
+      <Variable x:TypeArguments="x:Int32" Name="rowsAppended" />
+    </Sequence.Variables>
+    <If Condition="[in_Config Is Nothing]" DisplayName="If Config Not Initialized" sap2010:WorkflowViewState.IdRef="If_PFN_0">
+      <If.Then>
+        <ui:LogMessage DisplayName="Log Skip Finalize No Config" sap2010:WorkflowViewState.IdRef="LogMessage_PFN_0" Level="Warn" Message="[&quot;Performer_FinalizeAndNotify skipped because Config was not initialized.&quot;]" />
+      </If.Then>
+      <If.Else>
+        <Sequence DisplayName="Generate Reports and Send Email" sap2010:WorkflowViewState.IdRef="Sequence_PFN_2">
+          <Assign DisplayName="Get ResultsLedger Safely" sap2010:WorkflowViewState.IdRef="Assign_PFN_1">
+            <Assign.To>
+              <OutArgument x:TypeArguments="sd:DataTable">[dt_Ledger]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="sd:DataTable">[If(in_Config.ContainsKey("ResultsLedger") AndAlso in_Config("ResultsLedger") IsNot Nothing, CType(in_Config("ResultsLedger"), System.Data.DataTable), Nothing)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <If Condition="[dt_Ledger IsNot Nothing AndAlso dt_Ledger.Rows.Count &gt; 0]" DisplayName="If ResultsLedger Has Processed Items" sap2010:WorkflowViewState.IdRef="If_PFN_1">
+            <If.Then>
+              <Sequence DisplayName="Generate Daily and Consolidated Excel Reports" sap2010:WorkflowViewState.IdRef="Sequence_PFN_3">
+                <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Excel_GenerateDailyReport" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PFN_1" UnSafe="False" WorkflowFileName="Workflows\Excel_GenerateDailyReport.xaml">
+                  <ui:InvokeWorkflowFile.Arguments>
+                    <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
+                    <OutArgument x:TypeArguments="x:String" x:Key="out_DailyReportPath">[dailyReportPath]</OutArgument>
+                  </ui:InvokeWorkflowFile.Arguments>
+                </ui:InvokeWorkflowFile>
+                <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Excel_AppendConsolidatedReport" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PFN_2" UnSafe="False" WorkflowFileName="Workflows\Excel_AppendConsolidatedReport.xaml">
+                  <ui:InvokeWorkflowFile.Arguments>
+                    <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
+                    <OutArgument x:TypeArguments="x:String" x:Key="out_ConsolidatedPath">[consolidatedReportPath]</OutArgument>
+                    <OutArgument x:TypeArguments="x:Int32" x:Key="out_RowsAppended">[rowsAppended]</OutArgument>
+                  </ui:InvokeWorkflowFile.Arguments>
+                </ui:InvokeWorkflowFile>
+              </Sequence>
+            </If.Then>
+            <If.Else>
+              <ui:LogMessage DisplayName="Log No Ledger Rows to Export" sap2010:WorkflowViewState.IdRef="LogMessage_PFN_1" Level="Warn" Message="[String.Format(&quot;[{0}] No transaction results recorded in ResultsLedger. Skipping Excel generation.&quot;, in_Config(&quot;logKey&quot;).ToString)]" />
+            </If.Else>
+          </If>
+          <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Mail_SendReportEmail" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PFN_3" UnSafe="False" WorkflowFileName="Workflows\Mail_SendReportEmail.xaml">
+            <ui:InvokeWorkflowFile.Arguments>
+              <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_DailyReportPath">[dailyReportPath]</InArgument>
+              <InArgument x:TypeArguments="x:String" x:Key="in_ConsolidatedReportPath">[consolidatedReportPath]</InArgument>
+              <InArgument x:TypeArguments="s:Exception" x:Key="in_FatalException">[in_FatalException]</InArgument>
+            </ui:InvokeWorkflowFile.Arguments>
+          </ui:InvokeWorkflowFile>
+        </Sequence>
+      </If.Else>
+    </If>
+  </Sequence>
+</Activity>

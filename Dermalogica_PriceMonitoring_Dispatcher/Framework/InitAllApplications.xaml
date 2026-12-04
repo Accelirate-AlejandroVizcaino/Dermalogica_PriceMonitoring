@@ -1,0 +1,64 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="InitAllApplications" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Dictionary structure to store configuration data of the process (settings, constants and assets)." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Initialization_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Initializes the Dermalogica Price Monitoring Dispatcher: loads Orchestrator Assets, loads and validates dynamic regional storefront URLs, and verifies the input Excel file exists." DisplayName="Initialize All Applications" sap2010:WorkflowViewState.IdRef="Sequence_IAA_1">
+    <ui:LogMessage DisplayName="Log Message (Initialize Dispatcher)" sap2010:WorkflowViewState.IdRef="LogMessage_IAA_1" Level="Info" Message="[String.Format(&quot;[{0}] Initializing Dermalogica Price Monitoring Dispatcher...&quot;, in_Config(&quot;logKey&quot;).ToString)]" />
+    <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke LoadOrchestratorAssets" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_IAA_1" UnSafe="False" WorkflowFileName="Workflows\LoadOrchestratorAssets.xaml">
+      <ui:InvokeWorkflowFile.Arguments>
+        <InOutArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="io_Config">[in_Config]</InOutArgument>
+      </ui:InvokeWorkflowFile.Arguments>
+    </ui:InvokeWorkflowFile>
+    <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Config_LoadSitesConfiguration" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_IAA_2" UnSafe="False" WorkflowFileName="Workflows\Config_LoadSitesConfiguration.xaml">
+      <ui:InvokeWorkflowFile.Arguments>
+        <InOutArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="io_Config">[in_Config]</InOutArgument>
+      </ui:InvokeWorkflowFile.Arguments>
+    </ui:InvokeWorkflowFile>
+    <If Condition="[Not File.Exists(in_Config(&quot;InputReportPath&quot;).ToString)]" DisplayName="Validate Input Excel Exists" sap2010:WorkflowViewState.IdRef="If_IAA_1">
+      <If.Then>
+        <Throw DisplayName="Throw Input Report Not Found" Exception="[New System.IO.FileNotFoundException(&quot;Dermalogica input pricing report not found at: &quot; &amp; in_Config(&quot;InputReportPath&quot;).ToString, in_Config(&quot;InputReportPath&quot;).ToString)]" sap2010:WorkflowViewState.IdRef="Throw_IAA_1" />
+      </If.Then>
+      <If.Else>
+        <ui:LogMessage DisplayName="Log Input Excel Verified" sap2010:WorkflowViewState.IdRef="LogMessage_IAA_2" Level="Info" Message="[String.Format(&quot;[{0}] Verified input product report exists: '{1}'.&quot;, in_Config(&quot;logKey&quot;).ToString, in_Config(&quot;InputReportPath&quot;).ToString)]" />
+      </If.Else>
+    </If>
+  </Sequence>
+</Activity>
