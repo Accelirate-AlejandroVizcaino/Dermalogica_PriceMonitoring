@@ -1,0 +1,275 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Process" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Product x Site QueueItem retrieved from Dermalogica_PriceMonitoring_Queue." Name="in_TransactionItem" Type="InArgument(ui:QueueItem)" />
+    <x:Property sap2010:Annotation.AnnotationText="Dictionary structure to store configuration data of the process (settings, constants and assets)." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>ProcessTransaction_Perf_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Processes a single Product x Site Queue Item: extracts regular price and stock status via Shopify_GetProductPrice, records the outcome into ResultsLedger (for daily &amp; consolidated reports), and throws BusinessRuleException for non-Success business outcomes (Out of Stock, Not Found, Size Not Available, Invalid Price) or rethrows SystemException for transient/site failures." DisplayName="Process" sap2010:WorkflowViewState.IdRef="Sequence_PROCP_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:Int32" Name="rowIndex" />
+      <Variable x:TypeArguments="x:String" Name="sku" />
+      <Variable x:TypeArguments="x:String" Name="itemName" />
+      <Variable x:TypeArguments="x:String" Name="sizeOz" />
+      <Variable x:TypeArguments="x:String" Name="sizeMl" />
+      <Variable x:TypeArguments="x:String" Name="siteCode" />
+      <Variable x:TypeArguments="x:String" Name="siteName" />
+      <Variable x:TypeArguments="x:String" Name="currencyGroup" />
+      <Variable x:TypeArguments="x:String" Name="currencyCode" />
+      <Variable x:TypeArguments="x:String" Name="currencySymbol" />
+      <Variable x:TypeArguments="x:String" Name="unitType" />
+      <Variable x:TypeArguments="x:String" Name="siteUrl" />
+      <Variable x:TypeArguments="x:String" Name="status" />
+      <Variable x:TypeArguments="x:Double" Name="priceNumeric" />
+      <Variable x:TypeArguments="x:String" Name="formattedPrice" />
+      <Variable x:TypeArguments="x:String" Name="errorReason" />
+      <Variable x:TypeArguments="x:String" Name="matchedHandle" />
+    </Sequence.Variables>
+    <If Condition="[in_TransactionItem Is Nothing OrElse in_TransactionItem.SpecificContent Is Nothing]" DisplayName="Validate QueueItem Payload Exists" sap2010:WorkflowViewState.IdRef="If_PROCP_0">
+      <If.Then>
+        <Throw DisplayName="Throw Empty QueueItem BRE" Exception="[New UiPath.Core.BusinessRuleException(&quot;QueueItem or SpecificContent is null.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_PROCP_0" />
+      </If.Then>
+      <If.Else>
+        <Sequence DisplayName="Extract QueueItem Fields" sap2010:WorkflowViewState.IdRef="Sequence_PROCP_2">
+          <Assign DisplayName="Extract RowIndex" sap2010:WorkflowViewState.IdRef="Assign_PROCP_1">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:Int32">[rowIndex]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:Int32">[If(in_TransactionItem.SpecificContent.ContainsKey("RowIndex"), Convert.ToInt32(in_TransactionItem.SpecificContent("RowIndex").ToString), 0)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract SKU" sap2010:WorkflowViewState.IdRef="Assign_PROCP_2">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[sku]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("SKU"), in_TransactionItem.SpecificContent("SKU").ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract Item" sap2010:WorkflowViewState.IdRef="Assign_PROCP_3">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[itemName]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("Item"), in_TransactionItem.SpecificContent("Item").ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract SizeOz" sap2010:WorkflowViewState.IdRef="Assign_PROCP_4">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[sizeOz]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("SizeOz"), in_TransactionItem.SpecificContent("SizeOz").ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract SizeMl" sap2010:WorkflowViewState.IdRef="Assign_PROCP_5">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[sizeMl]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("SizeMl"), in_TransactionItem.SpecificContent("SizeMl").ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract SiteCode" sap2010:WorkflowViewState.IdRef="Assign_PROCP_6">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[siteCode]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("SiteCode"), in_TransactionItem.SpecificContent("SiteCode").ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract SiteName" sap2010:WorkflowViewState.IdRef="Assign_PROCP_7">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[siteName]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("SiteName"), in_TransactionItem.SpecificContent("SiteName").ToString.Trim, siteCode)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract CurrencyGroup" sap2010:WorkflowViewState.IdRef="Assign_PROCP_8">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[currencyGroup]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("CurrencyGroup"), in_TransactionItem.SpecificContent("CurrencyGroup").ToString.Trim, "OTHER")]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract CurrencyCode" sap2010:WorkflowViewState.IdRef="Assign_PROCP_9">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[currencyCode]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("CurrencyCode"), in_TransactionItem.SpecificContent("CurrencyCode").ToString.Trim, "USD")]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract CurrencySymbol" sap2010:WorkflowViewState.IdRef="Assign_PROCP_10">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[currencySymbol]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("CurrencySymbol"), in_TransactionItem.SpecificContent("CurrencySymbol").ToString.Trim, "$")]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract UnitType" sap2010:WorkflowViewState.IdRef="Assign_PROCP_11">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[unitType]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("UnitType"), in_TransactionItem.SpecificContent("UnitType").ToString.Trim, "ml")]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Extract SiteUrl" sap2010:WorkflowViewState.IdRef="Assign_PROCP_12">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[siteUrl]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_TransactionItem.SpecificContent.ContainsKey("SiteUrl"), in_TransactionItem.SpecificContent("SiteUrl").ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <If Condition="[String.IsNullOrWhiteSpace(sku) OrElse String.IsNullOrWhiteSpace(itemName) OrElse String.IsNullOrWhiteSpace(siteCode) OrElse String.IsNullOrWhiteSpace(siteUrl)]" DisplayName="Validate Mandatory Transaction Fields" sap2010:WorkflowViewState.IdRef="If_PROCP_1">
+            <If.Then>
+              <Throw DisplayName="Throw Missing Transaction Fields BRE" Exception="[New UiPath.Core.BusinessRuleException(String.Format(&quot;Malformed queue transaction: SKU='{0}', Item='{1}', SiteCode='{2}', SiteUrl='{3}'.&quot;, sku, itemName, siteCode, siteUrl))]" sap2010:WorkflowViewState.IdRef="Throw_PROCP_1" />
+            </If.Then>
+            <If.Else>
+              <TryCatch DisplayName="Try Extract Regular Price and Record Outcome" sap2010:WorkflowViewState.IdRef="TryCatch_PROCP_1">
+                <TryCatch.Try>
+                  <Sequence DisplayName="Extract and Record Price" sap2010:WorkflowViewState.IdRef="Sequence_PROCP_3">
+                    <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Shopify_GetProductPrice" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PROCP_1" UnSafe="False" WorkflowFileName="Workflows\Shopify_GetProductPrice.xaml">
+                      <ui:InvokeWorkflowFile.Arguments>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SKU">[sku]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_Item">[itemName]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SizeOz">[sizeOz]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SizeMl">[sizeMl]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SiteUrl">[siteUrl]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SiteName">[siteName]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_UnitType">[unitType]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencySymbol">[currencySymbol]</InArgument>
+                        <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
+                        <OutArgument x:TypeArguments="x:String" x:Key="out_Status">[status]</OutArgument>
+                        <OutArgument x:TypeArguments="x:Double" x:Key="out_PriceNumeric">[priceNumeric]</OutArgument>
+                        <OutArgument x:TypeArguments="x:String" x:Key="out_FormattedPrice">[formattedPrice]</OutArgument>
+                        <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorReason">[errorReason]</OutArgument>
+                        <OutArgument x:TypeArguments="x:String" x:Key="out_MatchedHandle">[matchedHandle]</OutArgument>
+                      </ui:InvokeWorkflowFile.Arguments>
+                    </ui:InvokeWorkflowFile>
+                    <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Performer_RecordResult" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PROCP_2" UnSafe="False" WorkflowFileName="Workflows\Performer_RecordResult.xaml">
+                      <ui:InvokeWorkflowFile.Arguments>
+                        <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
+                        <InArgument x:TypeArguments="x:Int32" x:Key="in_RowIndex">[rowIndex]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SKU">[sku]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_Item">[itemName]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SizeOz">[sizeOz]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SizeMl">[sizeMl]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SiteCode">[siteCode]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SiteName">[siteName]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencyGroup">[currencyGroup]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencyCode">[currencyCode]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencySymbol">[currencySymbol]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_SiteUrl">[siteUrl]</InArgument>
+                        <InArgument x:TypeArguments="x:Double" x:Key="in_PriceNumeric">[priceNumeric]</InArgument>
+                        <InArgument x:TypeArguments="x:Boolean" x:Key="in_HasNumericPrice">[String.Equals(status, "Success", StringComparison.OrdinalIgnoreCase)]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_FormattedPrice">[formattedPrice]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_Status">[status]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_ErrorReason">[errorReason]</InArgument>
+                        <InArgument x:TypeArguments="x:String" x:Key="in_MatchedHandle">[matchedHandle]</InArgument>
+                      </ui:InvokeWorkflowFile.Arguments>
+                    </ui:InvokeWorkflowFile>
+                    <If Condition="[Not String.Equals(status, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Non-Success Business Outcome Throw BRE" sap2010:WorkflowViewState.IdRef="If_PROCP_2">
+                      <If.Then>
+                        <Throw DisplayName="Throw BusinessRuleException for Non-Success Status" Exception="[New UiPath.Core.BusinessRuleException(String.Format(&quot;{0} - {1}&quot;, status, errorReason))]" sap2010:WorkflowViewState.IdRef="Throw_PROCP_2" />
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Price Captured Cleanly" sap2010:WorkflowViewState.IdRef="Sequence_PROCP_4" />
+                      </If.Else>
+                    </If>
+                  </Sequence>
+                </TryCatch.Try>
+                <TryCatch.Catches>
+                  <Catch x:TypeArguments="ui:BusinessRuleException" sap2010:WorkflowViewState.IdRef="Catch_PROCP_BRE">
+                    <ActivityAction x:TypeArguments="ui:BusinessRuleException">
+                      <ActivityAction.Argument>
+                        <DelegateInArgument x:TypeArguments="ui:BusinessRuleException" Name="bre" />
+                      </ActivityAction.Argument>
+                      <Rethrow DisplayName="Rethrow BRE to REFramework" sap2010:WorkflowViewState.IdRef="Rethrow_PROCP_BRE" />
+                    </ActivityAction>
+                  </Catch>
+                  <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_PROCP_SE">
+                    <ActivityAction x:TypeArguments="s:Exception">
+                      <ActivityAction.Argument>
+                        <DelegateInArgument x:TypeArguments="s:Exception" Name="sysEx" />
+                      </ActivityAction.Argument>
+                      <Sequence DisplayName="Record Site Error and Rethrow SystemException" sap2010:WorkflowViewState.IdRef="Sequence_PROCP_5">
+                        <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Record Site Error in ResultsLedger" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PROCP_3" UnSafe="False" WorkflowFileName="Workflows\Performer_RecordResult.xaml">
+                          <ui:InvokeWorkflowFile.Arguments>
+                            <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
+                            <InArgument x:TypeArguments="x:Int32" x:Key="in_RowIndex">[rowIndex]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_SKU">[sku]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_Item">[itemName]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_SizeOz">[sizeOz]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_SizeMl">[sizeMl]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_SiteCode">[siteCode]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_SiteName">[siteName]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_CurrencyGroup">[currencyGroup]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_CurrencyCode">[currencyCode]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_CurrencySymbol">[currencySymbol]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_SiteUrl">[siteUrl]</InArgument>
+                            <InArgument x:TypeArguments="x:Double" x:Key="in_PriceNumeric">0</InArgument>
+                            <InArgument x:TypeArguments="x:Boolean" x:Key="in_HasNumericPrice">False</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_FormattedPrice">[String.Empty]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_Status">Site Error</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_ErrorReason">[sysEx.Message]</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_MatchedHandle">[String.Empty]</InArgument>
+                          </ui:InvokeWorkflowFile.Arguments>
+                        </ui:InvokeWorkflowFile>
+                        <Rethrow DisplayName="Rethrow SystemException for REFramework Retry" sap2010:WorkflowViewState.IdRef="Rethrow_PROCP_SE" />
+                      </Sequence>
+                    </ActivityAction>
+                  </Catch>
+                </TryCatch.Catches>
+                <TryCatch.Finally>
+                  <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_PROCP_6" />
+                </TryCatch.Finally>
+              </TryCatch>
+            </If.Else>
+          </If>
+        </Sequence>
+      </If.Else>
+    </If>
+  </Sequence>
+</Activity>

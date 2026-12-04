@@ -1,0 +1,91 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Performer_RecordResult" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+    <x:Property Name="in_RowIndex" Type="InArgument(x:Int32)" />
+    <x:Property Name="in_SKU" Type="InArgument(x:String)" />
+    <x:Property Name="in_Item" Type="InArgument(x:String)" />
+    <x:Property Name="in_SizeOz" Type="InArgument(x:String)" />
+    <x:Property Name="in_SizeMl" Type="InArgument(x:String)" />
+    <x:Property Name="in_SiteCode" Type="InArgument(x:String)" />
+    <x:Property Name="in_SiteName" Type="InArgument(x:String)" />
+    <x:Property Name="in_CurrencyGroup" Type="InArgument(x:String)" />
+    <x:Property Name="in_CurrencyCode" Type="InArgument(x:String)" />
+    <x:Property Name="in_CurrencySymbol" Type="InArgument(x:String)" />
+    <x:Property Name="in_SiteUrl" Type="InArgument(x:String)" />
+    <x:Property Name="in_PriceNumeric" Type="InArgument(x:Double)" />
+    <x:Property Name="in_HasNumericPrice" Type="InArgument(x:Boolean)" />
+    <x:Property Name="in_FormattedPrice" Type="InArgument(x:String)" />
+    <x:Property Name="in_Status" Type="InArgument(x:String)" />
+    <x:Property Name="in_ErrorReason" Type="InArgument(x:String)" />
+    <x:Property Name="in_MatchedHandle" Type="InArgument(x:String)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Performer_RecordResult_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.Primitives</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Upserts a single Product x Site extraction result into the persistent in_Config(&quot;ResultsLedger&quot;) DataTable so retries overwrite prior failed attempts cleanly." DisplayName="Performer_RecordResult" sap2010:WorkflowViewState.IdRef="Sequence_PRR_1">
+    <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Finds an existing (SKU, SiteCode) row in ResultsLedger and updates it in-place, or appends a new row." Code="Dim dt As System.Data.DataTable = CType(in_Config(&quot;ResultsLedger&quot;), System.Data.DataTable)&#xA;Dim runDate As String = If(in_Config.ContainsKey(&quot;RunDate&quot;), in_Config(&quot;RunDate&quot;).ToString(), DateTime.Now.ToString(&quot;yyyy-MM-dd&quot;))&#xA;Dim runTs As String = DateTime.Now.ToString(&quot;yyyy-MM-dd HH:mm:ss&quot;)&#xA;&#xA;Dim existing As System.Data.DataRow = Nothing&#xA;For Each r As System.Data.DataRow In dt.Rows&#xA;    If String.Equals(r(&quot;SKU&quot;).ToString(), in_SKU, StringComparison.OrdinalIgnoreCase) AndAlso String.Equals(r(&quot;SiteCode&quot;).ToString(), in_SiteCode, StringComparison.OrdinalIgnoreCase) Then&#xA;        existing = r&#xA;        Exit For&#xA;    End If&#xA;Next&#xA;&#xA;If existing Is Nothing Then&#xA;    existing = dt.NewRow()&#xA;    dt.Rows.Add(existing)&#xA;End If&#xA;&#xA;existing(&quot;RunDate&quot;) = runDate&#xA;existing(&quot;RunTimestamp&quot;) = runTs&#xA;existing(&quot;RowIndex&quot;) = in_RowIndex&#xA;existing(&quot;SKU&quot;) = If(in_SKU, &quot;&quot;).Trim()&#xA;existing(&quot;Item&quot;) = If(in_Item, &quot;&quot;).Trim()&#xA;existing(&quot;SizeOz&quot;) = If(in_SizeOz, &quot;&quot;).Trim()&#xA;existing(&quot;SizeMl&quot;) = If(in_SizeMl, &quot;&quot;).Trim()&#xA;existing(&quot;SiteCode&quot;) = If(in_SiteCode, &quot;&quot;).Trim()&#xA;existing(&quot;SiteName&quot;) = If(in_SiteName, &quot;&quot;).Trim()&#xA;existing(&quot;CurrencyGroup&quot;) = If(in_CurrencyGroup, &quot;&quot;).Trim()&#xA;existing(&quot;CurrencyCode&quot;) = If(in_CurrencyCode, &quot;&quot;).Trim()&#xA;existing(&quot;CurrencySymbol&quot;) = If(in_CurrencySymbol, &quot;&quot;).Trim()&#xA;existing(&quot;SiteUrl&quot;) = If(in_SiteUrl, &quot;&quot;).Trim()&#xA;existing(&quot;PriceNumeric&quot;) = in_PriceNumeric&#xA;existing(&quot;HasNumericPrice&quot;) = in_HasNumericPrice&#xA;existing(&quot;FormattedPrice&quot;) = If(in_FormattedPrice, &quot;&quot;).Trim()&#xA;existing(&quot;Status&quot;) = If(in_Status, &quot;&quot;).Trim()&#xA;existing(&quot;ErrorReason&quot;) = If(in_ErrorReason, &quot;&quot;).Trim()&#xA;existing(&quot;MatchedHandle&quot;) = If(in_MatchedHandle, &quot;&quot;).Trim()" DisplayName="Upsert Result into ResultsLedger" sap2010:WorkflowViewState.IdRef="InvokeCode_PRR_1">
+      <ui:InvokeCode.Arguments>
+        <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
+        <InArgument x:TypeArguments="x:Int32" x:Key="in_RowIndex">[in_RowIndex]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_SKU">[in_SKU]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_Item">[in_Item]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_SizeOz">[in_SizeOz]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_SizeMl">[in_SizeMl]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_SiteCode">[in_SiteCode]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_SiteName">[in_SiteName]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencyGroup">[in_CurrencyGroup]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencyCode">[in_CurrencyCode]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencySymbol">[in_CurrencySymbol]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_SiteUrl">[in_SiteUrl]</InArgument>
+        <InArgument x:TypeArguments="x:Double" x:Key="in_PriceNumeric">[in_PriceNumeric]</InArgument>
+        <InArgument x:TypeArguments="x:Boolean" x:Key="in_HasNumericPrice">[in_HasNumericPrice]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_FormattedPrice">[in_FormattedPrice]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_Status">[in_Status]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_ErrorReason">[in_ErrorReason]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_MatchedHandle">[in_MatchedHandle]</InArgument>
+      </ui:InvokeCode.Arguments>
+    </ui:InvokeCode>
+  </Sequence>
+</Activity>

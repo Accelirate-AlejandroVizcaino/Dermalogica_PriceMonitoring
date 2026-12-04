@@ -1,0 +1,146 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Mail_SendReportEmail" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:um="clr-namespace:UiPath.Mail.Outlook.Activities;assembly=UiPath.Mail.Activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary containing EnableEmail, EmailRecipients, AlertRecipients, ReportEmailSubjectPrefix, AttachConsolidatedReport, ResultsLedger, and logKey." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
+    <x:Property sap2010:Annotation.AnnotationText="Path to the generated daily timestamped Excel report (may be empty if fatal initialization error occurred)." Name="in_DailyReportPath" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Path to the updated single-sheet consolidated Excel report." Name="in_ConsolidatedReportPath" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Optional fatal System Exception that halted Performer execution." Name="in_FatalException" Type="InArgument(s:Exception)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Mail_SendReportEmail_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>GlobalConstantsNamespace</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>System.Net</x:String>
+      <x:String>System.Text</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>UiPath.Mail.Outlook.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.Primitives</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Net.Primitives</AssemblyReference>
+      <AssemblyReference>System.Net.WebUtility</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>UiPath.Mail.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Builds an executive HTML summary email attaching the Daily Timestamped Report (and optionally Consolidated Report). When any item fails or a fatal exception occurs, sends the partial report with a prominent ALERT banner and detailed failure breakdown explaining why the process did not complete. NOTE: UiPath.MicrosoftOffice365.Activities is pre-installed so you can bind Microsoft Outlook 365 Integration Service (Send Email) directly in Studio with your authenticated ConnectionId." DisplayName="Mail_SendReportEmail" sap2010:WorkflowViewState.IdRef="Sequence_MSRE_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="recipients" />
+      <Variable x:TypeArguments="x:String" Name="fullSubject" />
+      <Variable x:TypeArguments="x:String" Name="htmlBody" />
+      <Variable x:TypeArguments="x:Boolean" Name="isPartial" />
+      <Variable x:TypeArguments="scg:List(x:String)" Name="attachments" />
+      <Variable x:TypeArguments="x:String" Name="outlookAccount" />
+      <Variable x:TypeArguments="x:Int32" Name="maxRetries" />
+      <Variable x:TypeArguments="x:TimeSpan" Name="retryInterval" />
+    </Sequence.Variables>
+    <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Generates executive HTML email body, computes KPIs (Total, Succeeded, Failed), detects partial/incomplete execution, formats the failure breakdown table, and resolves recipient list and attachments." Code="Dim dt As System.Data.DataTable = If(in_Config.ContainsKey(&quot;ResultsLedger&quot;) AndAlso in_Config(&quot;ResultsLedger&quot;) IsNot Nothing, CType(in_Config(&quot;ResultsLedger&quot;), System.Data.DataTable), Nothing)&#xA;Dim runDate As String = If(in_Config.ContainsKey(&quot;RunDate&quot;), in_Config(&quot;RunDate&quot;).ToString(), DateTime.Now.ToString(&quot;yyyy-MM-dd&quot;))&#xA;Dim logKey As String = If(in_Config.ContainsKey(&quot;logKey&quot;), in_Config(&quot;logKey&quot;).ToString(), &quot;N/A&quot;)&#xA;&#xA;Dim totalCount As Integer = If(dt IsNot Nothing, dt.Rows.Count, 0)&#xA;Dim successCount As Integer = 0&#xA;Dim failedRows As New System.Collections.Generic.List(Of System.Data.DataRow)()&#xA;&#xA;If dt IsNot Nothing Then&#xA;    For Each r As System.Data.DataRow In dt.Rows&#xA;        If String.Equals(r(&quot;Status&quot;).ToString().Trim(), &quot;Success&quot;, StringComparison.OrdinalIgnoreCase) Then&#xA;            successCount += 1&#xA;        Else&#xA;            failedRows.Add(r)&#xA;        End If&#xA;    Next&#xA;End If&#xA;&#xA;Dim isPartialRun As Boolean = (in_FatalException IsNot Nothing) OrElse (failedRows.Count &gt; 0) OrElse (totalCount = 0)&#xA;Dim subjectPrefix As String = If(in_Config.ContainsKey(&quot;ReportEmailSubjectPrefix&quot;), in_Config(&quot;ReportEmailSubjectPrefix&quot;).ToString().Trim(), &quot;Dermalogica Daily Internet Price Monitoring Report&quot;)&#xA;If isPartialRun Then&#xA;    out_Subject = &quot;[ALERT - PARTIAL REPORT] &quot; &amp; subjectPrefix &amp; &quot; - &quot; &amp; runDate&#xA;Else&#xA;    out_Subject = subjectPrefix &amp; &quot; - &quot; &amp; runDate&#xA;End If&#xA;&#xA;Dim sb As New System.Text.StringBuilder()&#xA;sb.AppendLine(&quot;&lt;html&gt;&lt;body style='font-family:Segoe UI,Arial,sans-serif;font-size:13px;color:#222;'&gt;&quot;)&#xA;sb.AppendLine(&quot;&lt;h2 style='color:#1F4E78;margin-bottom:4px;'&gt;Dermalogica — Daily Internet Price Monitoring Report&lt;/h2&gt;&quot;)&#xA;sb.AppendLine(&quot;&lt;p style='color:#555;margin-top:0;'&gt;Run Date: &lt;b&gt;&quot; &amp; System.Net.WebUtility.HtmlEncode(runDate) &amp; &quot;&lt;/b&gt; | Execution ID: &lt;code&gt;&quot; &amp; System.Net.WebUtility.HtmlEncode(logKey) &amp; &quot;&lt;/code&gt;&lt;/p&gt;&quot;)&#xA;&#xA;If isPartialRun Then&#xA;    sb.AppendLine(&quot;&lt;div style='background:#FCE4D6;border-left:4px solid #C00000;padding:12px;margin:12px 0;'&gt;&quot;)&#xA;    sb.AppendLine(&quot;&lt;b style='color:#9C0006;'&gt;ALERT: Process Completed Partially / With Exceptions&lt;/b&gt;&lt;br/&gt;&quot;)&#xA;    If in_FatalException IsNot Nothing Then&#xA;        sb.AppendLine(&quot;A fatal system exception interrupted execution: &lt;b&gt;&quot; &amp; System.Net.WebUtility.HtmlEncode(in_FatalException.Message) &amp; &quot;&lt;/b&gt;&lt;br/&gt;&quot;)&#xA;    End If&#xA;    If totalCount = 0 AndAlso in_FatalException Is Nothing Then&#xA;        sb.AppendLine(&quot;No queue transactions were processed during this run (queue may have been empty).&lt;br/&gt;&quot;)&#xA;    ElseIf failedRows.Count &gt; 0 Then&#xA;        sb.AppendLine(String.Format(&quot;{0} of {1} Product x Site price check(s) could not be captured cleanly. The partial report is attached below with full exception details.&quot;, failedRows.Count, totalCount))&#xA;    End If&#xA;    sb.AppendLine(&quot;&lt;/div&gt;&quot;)&#xA;Else&#xA;    sb.AppendLine(&quot;&lt;div style='background:#E2EFDA;border-left:4px solid #385723;padding:10px;margin:12px 0;'&gt;&quot;)&#xA;    sb.AppendLine(&quot;&lt;b style='color:#385723;'&gt;Status: Completed Successfully (100%)&lt;/b&gt; — All scheduled product prices were captured and appended to the Consolidated Report.&quot;)&#xA;    sb.AppendLine(&quot;&lt;/div&gt;&quot;)&#xA;End If&#xA;&#xA;Dim rate As Double = If(totalCount &gt; 0, Math.Round((successCount * 100.0) / totalCount, 1), 0.0)&#xA;sb.AppendLine(&quot;&lt;table style='border-collapse:collapse;margin:10px 0;'&gt;&quot;)&#xA;sb.AppendLine(&quot;&lt;tr style='background:#1F4E78;color:#fff;'&gt;&lt;th style='padding:6px 12px;border:1px solid #ccc;'&gt;Total Checks&lt;/th&gt;&lt;th style='padding:6px 12px;border:1px solid #ccc;'&gt;Succeeded&lt;/th&gt;&lt;th style='padding:6px 12px;border:1px solid #ccc;'&gt;Exceptions&lt;/th&gt;&lt;th style='padding:6px 12px;border:1px solid #ccc;'&gt;Success Rate&lt;/th&gt;&lt;/tr&gt;&quot;)&#xA;sb.AppendLine(String.Format(&quot;&lt;tr&gt;&lt;td style='padding:6px 12px;border:1px solid #ccc;text-align:center;'&gt;{0}&lt;/td&gt;&lt;td style='padding:6px 12px;border:1px solid #ccc;text-align:center;color:#385723;font-weight:bold;'&gt;{1}&lt;/td&gt;&lt;td style='padding:6px 12px;border:1px solid #ccc;text-align:center;color:#9C0006;font-weight:bold;'&gt;{2}&lt;/td&gt;&lt;td style='padding:6px 12px;border:1px solid #ccc;text-align:center;'&gt;{3}%&lt;/td&gt;&lt;/tr&gt;&quot;, totalCount, successCount, failedRows.Count, rate))&#xA;sb.AppendLine(&quot;&lt;/table&gt;&quot;)&#xA;&#xA;If failedRows.Count &gt; 0 Then&#xA;    sb.AppendLine(&quot;&lt;h3 style='color:#9C0006;margin-top:16px;'&gt;Exception Details&lt;/h3&gt;&quot;)&#xA;    sb.AppendLine(&quot;&lt;table style='border-collapse:collapse;width:100%;font-size:12px;'&gt;&quot;)&#xA;    sb.AppendLine(&quot;&lt;tr style='background:#D9E1F2;'&gt;&lt;th style='padding:5px;border:1px solid #ccc;'&gt;SKU&lt;/th&gt;&lt;th style='padding:5px;border:1px solid #ccc;'&gt;Item&lt;/th&gt;&lt;th style='padding:5px;border:1px solid #ccc;'&gt;Site&lt;/th&gt;&lt;th style='padding:5px;border:1px solid #ccc;'&gt;Status&lt;/th&gt;&lt;th style='padding:5px;border:1px solid #ccc;'&gt;Reason&lt;/th&gt;&lt;/tr&gt;&quot;)&#xA;    For Each fr As System.Data.DataRow In failedRows&#xA;        sb.AppendLine(String.Format(&quot;&lt;tr&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{0}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{1}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{2}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;font-weight:bold;color:#9C0006;'&gt;{3}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{4}&lt;/td&gt;&lt;/tr&gt;&quot;,&#xA;            System.Net.WebUtility.HtmlEncode(fr(&quot;SKU&quot;).ToString()),&#xA;            System.Net.WebUtility.HtmlEncode(fr(&quot;Item&quot;).ToString()),&#xA;            System.Net.WebUtility.HtmlEncode(fr(&quot;SiteName&quot;).ToString()),&#xA;            System.Net.WebUtility.HtmlEncode(fr(&quot;Status&quot;).ToString()),&#xA;            System.Net.WebUtility.HtmlEncode(fr(&quot;ErrorReason&quot;).ToString())))&#xA;    Next&#xA;    sb.AppendLine(&quot;&lt;/table&gt;&quot;)&#xA;End If&#xA;&#xA;sb.AppendLine(&quot;&lt;p style='margin-top:16px;color:#555;font-size:12px;'&gt;Daily Report: &quot; &amp; System.Net.WebUtility.HtmlEncode(If(in_DailyReportPath, &quot;Not generated&quot;)) &amp; &quot;&lt;br/&gt;Consolidated Report: &quot; &amp; System.Net.WebUtility.HtmlEncode(If(in_ConsolidatedReportPath, &quot;Not updated&quot;)) &amp; &quot;&lt;/p&gt;&quot;)&#xA;sb.AppendLine(&quot;&lt;p style='color:#777;font-size:11px;'&gt;Automated notification generated by UiPath RPA (Dermalogica Internet Price Monitoring).&lt;/p&gt;&quot;)&#xA;sb.AppendLine(&quot;&lt;/body&gt;&lt;/html&gt;&quot;)&#xA;&#xA;' Resolve Recipients (combine Finance + Alert recipients on partial runs)&#xA;Dim recSet As New System.Collections.Generic.HashSet(Of String)(StringComparer.OrdinalIgnoreCase)&#xA;Dim addList As Action(Of String) = Sub(raw As String)&#xA;    If String.IsNullOrWhiteSpace(raw) Then Return&#xA;    For Each part As String In raw.Split(New Char() {&quot;;&quot;c, &quot;,&quot;c}, StringSplitOptions.RemoveEmptyEntries)&#xA;        Dim e As String = part.Trim()&#xA;        If Not String.IsNullOrWhiteSpace(e) Then recSet.Add(e)&#xA;    Next&#xA;End Sub&#xA;addList(If(in_Config.ContainsKey(&quot;EmailRecipients&quot;), in_Config(&quot;EmailRecipients&quot;).ToString(), &quot;&quot;))&#xA;If isPartialRun Then addList(If(in_Config.ContainsKey(&quot;AlertRecipients&quot;), in_Config(&quot;AlertRecipients&quot;).ToString(), &quot;&quot;))&#xA;&#xA;Dim attList As New System.Collections.Generic.List(Of String)()&#xA;If Not String.IsNullOrWhiteSpace(in_DailyReportPath) AndAlso System.IO.File.Exists(in_DailyReportPath) Then attList.Add(in_DailyReportPath)&#xA;Dim attachCons As Boolean = Not in_Config.ContainsKey(&quot;AttachConsolidatedReport&quot;) OrElse Convert.ToBoolean(in_Config(&quot;AttachConsolidatedReport&quot;))&#xA;If attachCons AndAlso Not String.IsNullOrWhiteSpace(in_ConsolidatedReportPath) AndAlso System.IO.File.Exists(in_ConsolidatedReportPath) Then attList.Add(in_ConsolidatedReportPath)&#xA;&#xA;out_IsPartial = isPartialRun&#xA;out_HtmlBody = sb.ToString()&#xA;out_Recipients = String.Join(&quot;;&quot;, recSet)&#xA;out_Attachments = attList" DisplayName="Build Executive HTML Email and Attachments" sap2010:WorkflowViewState.IdRef="InvokeCode_MSRE_1">
+      <ui:InvokeCode.Arguments>
+        <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_DailyReportPath">[in_DailyReportPath]</InArgument>
+        <InArgument x:TypeArguments="x:String" x:Key="in_ConsolidatedReportPath">[in_ConsolidatedReportPath]</InArgument>
+        <InArgument x:TypeArguments="s:Exception" x:Key="in_FatalException">[in_FatalException]</InArgument>
+        <OutArgument x:TypeArguments="x:Boolean" x:Key="out_IsPartial">[isPartial]</OutArgument>
+        <OutArgument x:TypeArguments="x:String" x:Key="out_Subject">[fullSubject]</OutArgument>
+        <OutArgument x:TypeArguments="x:String" x:Key="out_HtmlBody">[htmlBody]</OutArgument>
+        <OutArgument x:TypeArguments="x:String" x:Key="out_Recipients">[recipients]</OutArgument>
+        <OutArgument x:TypeArguments="scg:List(x:String)" x:Key="out_Attachments">[attachments]</OutArgument>
+      </ui:InvokeCode.Arguments>
+    </ui:InvokeCode>
+    <If Condition="[Not Convert.ToBoolean(in_Config(&quot;EnableEmail&quot;)) OrElse String.IsNullOrWhiteSpace(recipients)]" DisplayName="If Email Disabled or No Recipients" sap2010:WorkflowViewState.IdRef="If_MSRE_1">
+      <If.Then>
+        <ui:LogMessage DisplayName="Log Report Email Skipped" sap2010:WorkflowViewState.IdRef="LogMessage_MSRE_1" Level="Warn" Message="[String.Format(&quot;[{0}] Report email skipped (EnableEmail={1}, Recipients='{2}', IsPartial={3}). Subject='{4}'.&quot;, in_Config(&quot;logKey&quot;).ToString, in_Config(&quot;EnableEmail&quot;).ToString, recipients, isPartial.ToString, fullSubject)]" />
+      </If.Then>
+      <If.Else>
+        <Sequence DisplayName="Send Outlook Report Email" sap2010:WorkflowViewState.IdRef="Sequence_MSRE_2">
+          <ui:Comment DisplayName="Integration Service Binding Note" sap2010:WorkflowViewState.IdRef="Comment_MSRE_1" Text="UiPath.MicrosoftOffice365.Activities [2.8.23] is installed in project.json. Once your Microsoft Outlook 365 connector is authorized in UiPath Cloud Integration Service, you may swap SendOutlookMail below for Microsoft 365 'Send Email' (SendMailConnections) using To=recipients.Split(&quot;;&quot;c), Subject=fullSubject, Body=htmlBody (HTML), and Attachments=attachments.Select(Function(p) LocalResource.FromPath(p))." />
+          <Assign DisplayName="Assign outlookAccount" sap2010:WorkflowViewState.IdRef="Assign_MSRE_1">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[outlookAccount]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("OutlookAccount"), in_Config("OutlookAccount").ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign maxRetries" sap2010:WorkflowViewState.IdRef="Assign_MSRE_2">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:Int32">[maxRetries]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:Int32">[Math.Max(1, Convert.ToInt32(in_Config("MaxRetriesExternalCalls")))]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign retryInterval" sap2010:WorkflowViewState.IdRef="Assign_MSRE_3">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:TimeSpan">[retryInterval]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:TimeSpan">[TimeSpan.FromSeconds(Math.Max(1, Convert.ToInt32(in_Config("RetryIntervalSeconds"))))]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <TryCatch DisplayName="Try Send Report Email" sap2010:WorkflowViewState.IdRef="TryCatch_MSRE_1">
+            <TryCatch.Try>
+              <ui:RetryScope DisplayName="Retry Send Report Email" sap2010:WorkflowViewState.IdRef="RetryScope_MSRE_1" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
+                <ui:RetryScope.ActivityBody>
+                  <ActivityAction>
+                    <um:SendOutlookMail Bcc="{x:Null}" Cc="{x:Null}" ContinueOnError="{x:Null}" MailMessage="{x:Null}" ReplyTo="{x:Null}" TimeoutMS="{x:Null}" Account="[If(String.IsNullOrWhiteSpace(outlookAccount), Nothing, outlookAccount)]" AttachmentsCollection="[attachments]" Body="[htmlBody]" DisplayName="Send Dermalogica Pricing Report Email" sap2010:WorkflowViewState.IdRef="SendOutlookMail_MSRE_1" Importance="[If(isPartial, UiPath.Mail.Outlook.Activities.MailImportance.High, UiPath.Mail.Outlook.Activities.MailImportance.Normal)]" IsBodyHtml="True" IsDraft="False" Sensitivity="Normal" Subject="[fullSubject]" To="[recipients]" />
+                  </ActivityAction>
+                </ui:RetryScope.ActivityBody>
+                <ui:RetryScope.Condition>
+                  <ActivityFunc x:TypeArguments="x:Boolean" />
+                </ui:RetryScope.Condition>
+              </ui:RetryScope>
+            </TryCatch.Try>
+            <TryCatch.Catches>
+              <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_MSRE_1">
+                <ActivityAction x:TypeArguments="s:Exception">
+                  <ActivityAction.Argument>
+                    <DelegateInArgument x:TypeArguments="s:Exception" Name="mailEx" />
+                  </ActivityAction.Argument>
+                  <ui:LogMessage DisplayName="Log Email Send Failure" sap2010:WorkflowViewState.IdRef="LogMessage_MSRE_2" Level="Error" Message="[String.Format(&quot;[{0}] Failed to send pricing report email: {1}&quot;, in_Config(&quot;logKey&quot;).ToString, mailEx.Message)]" />
+                </ActivityAction>
+              </Catch>
+            </TryCatch.Catches>
+            <TryCatch.Finally>
+              <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_MSRE_3" />
+            </TryCatch.Finally>
+          </TryCatch>
+        </Sequence>
+      </If.Else>
+    </If>
+  </Sequence>
+</Activity>

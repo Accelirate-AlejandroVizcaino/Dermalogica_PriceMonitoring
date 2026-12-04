@@ -1,0 +1,6 @@
+{
+  "Name": "Dermalogica_PriceMonitoring_Performer",
+  "ProjectType": "Process",
+  "Description": "Dermalogica Internet Price Monitoring - REFramework Performer",
+  "MainFile": "Main.xaml"
+}
