@@ -69,6 +69,16 @@
       <Variable x:TypeArguments="x:TimeSpan" Name="retryInterval" />
       <Variable x:TypeArguments="x:TimeSpan" Name="pageThrottleDelay" />
       <Variable x:TypeArguments="x:Int32" Name="timeoutSec" />
+      <Variable x:TypeArguments="x:String" Name="httpUserAgent" />
+      <Variable x:TypeArguments="x:String" Name="catalogEndpointTemplate" />
+      <Variable x:TypeArguments="x:Int32" Name="catalogPageLimit" />
+      <Variable x:TypeArguments="x:Int32" Name="catalogMaxPages" />
+      <Variable x:TypeArguments="x:Int32" Name="max429Attempts" />
+      <Variable x:TypeArguments="x:Int32" Name="backoffBaseMs" />
+      <Variable x:TypeArguments="x:Double" Name="minValidPrice" />
+      <Variable x:TypeArguments="x:Double" Name="maxValidPrice" />
+      <Variable x:TypeArguments="x:Double" Name="sizeTolOz" />
+      <Variable x:TypeArguments="x:Double" Name="sizeTolMl" />
       <Variable x:TypeArguments="x:String" Name="baseUrl" />
       <Variable x:TypeArguments="x:String" Name="cacheKey" />
       <Variable x:TypeArguments="x:String" Name="targetSku" />
@@ -129,9 +139,49 @@
         <Assign.To><OutArgument x:TypeArguments="x:TimeSpan">[retryInterval]</OutArgument></Assign.To>
         <Assign.Value><InArgument x:TypeArguments="x:TimeSpan">[TimeSpan.FromSeconds(Math.Max(1, Convert.ToInt32(in_Config("RetryIntervalSeconds"))))]</InArgument></Assign.Value>
       </Assign>
-      <Assign DisplayName="Assign Page Throttle Delay" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Throttle">
+      <Assign DisplayName="Read Page Throttle Delay from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Throttle">
         <Assign.To><OutArgument x:TypeArguments="x:TimeSpan">[pageThrottleDelay]</OutArgument></Assign.To>
-        <Assign.Value><InArgument x:TypeArguments="x:TimeSpan">[TimeSpan.FromMilliseconds(600)]</InArgument></Assign.Value>
+        <Assign.Value><InArgument x:TypeArguments="x:TimeSpan">[TimeSpan.FromMilliseconds(If(in_Config.ContainsKey("ShopifyPageThrottleMs"), Convert.ToInt32(in_Config("ShopifyPageThrottleMs")), 600))]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read HTTP User-Agent from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_CfgUA">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[httpUserAgent]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("HttpUserAgent"), in_Config("HttpUserAgent").ToString.Trim, "Mozilla/5.0")]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read Shopify Catalog Endpoint Template from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_CfgEp">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[catalogEndpointTemplate]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("ShopifyCatalogEndpointTemplate"), in_Config("ShopifyCatalogEndpointTemplate").ToString.Trim, "{0}/products.json?limit={1}&amp;page={2}")]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read Shopify Catalog Page Limit from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_CfgLim">
+        <Assign.To><OutArgument x:TypeArguments="x:Int32">[catalogPageLimit]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Int32">[If(in_Config.ContainsKey("ShopifyCatalogPageLimit"), Convert.ToInt32(in_Config("ShopifyCatalogPageLimit")), 250)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read Shopify Max Catalog Pages from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_CfgMaxP">
+        <Assign.To><OutArgument x:TypeArguments="x:Int32">[catalogMaxPages]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Int32">[If(in_Config.ContainsKey("ShopifyCatalogMaxPages"), Convert.ToInt32(in_Config("ShopifyCatalogMaxPages")), 10)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read Max HTTP 429 Attempts from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Cfg429A">
+        <Assign.To><OutArgument x:TypeArguments="x:Int32">[max429Attempts]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Int32">[If(in_Config.ContainsKey("ShopifyMax429Attempts"), Convert.ToInt32(in_Config("ShopifyMax429Attempts")), 3)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read HTTP 429 Backoff Base (ms) from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Cfg429Ms">
+        <Assign.To><OutArgument x:TypeArguments="x:Int32">[backoffBaseMs]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Int32">[If(in_Config.ContainsKey("Shopify429BackoffBaseMs"), Convert.ToInt32(in_Config("Shopify429BackoffBaseMs")), 2500)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read MinValidPrice from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_CfgMinP">
+        <Assign.To><OutArgument x:TypeArguments="x:Double">[minValidPrice]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Double">[If(in_Config.ContainsKey("MinValidPrice"), Convert.ToDouble(in_Config("MinValidPrice"), System.Globalization.CultureInfo.InvariantCulture), 0.01)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read MaxValidPrice from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_CfgMaxPr">
+        <Assign.To><OutArgument x:TypeArguments="x:Double">[maxValidPrice]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Double">[If(in_Config.ContainsKey("MaxValidPrice"), Convert.ToDouble(in_Config("MaxValidPrice"), System.Globalization.CultureInfo.InvariantCulture), 2000.0)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read SizeToleranceOz from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_CfgTolOz">
+        <Assign.To><OutArgument x:TypeArguments="x:Double">[sizeTolOz]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Double">[If(in_Config.ContainsKey("SizeToleranceOz"), Convert.ToDouble(in_Config("SizeToleranceOz"), System.Globalization.CultureInfo.InvariantCulture), 0.15)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Read SizeToleranceMl from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_CfgTolMl">
+        <Assign.To><OutArgument x:TypeArguments="x:Double">[sizeTolMl]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Double">[If(in_Config.ContainsKey("SizeToleranceMl"), Convert.ToDouble(in_Config("SizeToleranceMl"), System.Globalization.CultureInfo.InvariantCulture), 5.0)]</InArgument></Assign.Value>
       </Assign>
       <Assign DisplayName="Assign timeoutSec" sap2010:WorkflowViewState.IdRef="Assign_SGPP_3">
         <Assign.To><OutArgument x:TypeArguments="x:Int32">[timeoutSec]</OutArgument></Assign.To>
@@ -177,9 +227,9 @@
         <Assign.To><OutArgument x:TypeArguments="x:String">[normSimple]</OutArgument></Assign.To>
         <Assign.Value><InArgument x:TypeArguments="x:String">[System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(targetItem, "\bSPF\s*\d+\b", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).ToLowerInvariant, "[^a-z0-9]+", " ").Trim]</InArgument></Assign.Value>
       </Assign>
-      <Assign DisplayName="Define Bundle and Kit Exclusion Keywords" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Kw">
+      <Assign DisplayName="Read Bundle Exclusion Keywords from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Kw">
         <Assign.To><OutArgument x:TypeArguments="s:String[]">[bundleKeywords]</OutArgument></Assign.To>
-        <Assign.Value><InArgument x:TypeArguments="s:String[]">[New String() {"duo", "kit", "set", "coffret", "bundle", "refill", "recharge", "calendrier", "gift", "rewards", "bag"}]</InArgument></Assign.Value>
+        <Assign.Value><InArgument x:TypeArguments="s:String[]">[If(in_Config.ContainsKey("BundleExclusionKeywords"), in_Config("BundleExclusionKeywords").ToString, "duo,kit,set,bundle").Split(","c, StringSplitOptions.RemoveEmptyEntries).Select(Function(k) k.Trim.ToLowerInvariant).ToArray]</InArgument></Assign.Value>
       </Assign>
     </Sequence>
     <ui:RetryScope LogRetriedExceptions="{x:Null}" RetriedExceptionsLogLevel="{x:Null}" DisplayName="Retry Shopify Catalog Price Extraction" sap2010:WorkflowViewState.IdRef="RetryScope_SGPP_1" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
@@ -205,9 +255,9 @@
                             <Assign.To><OutArgument x:TypeArguments="snh:HttpClient">[httpClient]</OutArgument></Assign.To>
                             <Assign.Value><InArgument x:TypeArguments="snh:HttpClient">[New System.Net.Http.HttpClient(New System.Net.Http.HttpClientHandler() With {.AutomaticDecompression = System.Net.DecompressionMethods.GZip Or System.Net.DecompressionMethods.Deflate Or CType(4, System.Net.DecompressionMethods), .AllowAutoRedirect = True}) With {.Timeout = TimeSpan.FromSeconds(timeoutSec)}]</InArgument></Assign.Value>
                           </Assign>
-                          <Assign DisplayName="Add Browser User-Agent Header" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Hdr1">
+                          <Assign DisplayName="Add Browser User-Agent Header from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Hdr1">
                             <Assign.To><OutArgument x:TypeArguments="x:Boolean">[headerOk]</OutArgument></Assign.To>
-                            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")]</InArgument></Assign.Value>
+                            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", httpUserAgent)]</InArgument></Assign.Value>
                           </Assign>
                           <Assign DisplayName="Add Accept Header" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Hdr2">
                             <Assign.To><OutArgument x:TypeArguments="x:Boolean">[headerOk]</OutArgument></Assign.To>
@@ -238,12 +288,12 @@
                       <Assign.To><OutArgument x:TypeArguments="x:Boolean">[hasMorePages]</OutArgument></Assign.To>
                       <Assign.Value><InArgument x:TypeArguments="x:Boolean">True</InArgument></Assign.Value>
                     </Assign>
-                    <While DisplayName="Fetch Catalog Pages (Up to 10 Pages)" sap2010:WorkflowViewState.IdRef="While_SGPP_Pages">
-                      <While.Condition>[pageNum &lt;= 10 AndAlso hasMorePages]</While.Condition>
+                    <While DisplayName="Fetch Catalog Pages (Up to Configured Max Pages)" sap2010:WorkflowViewState.IdRef="While_SGPP_Pages">
+                      <While.Condition>[pageNum &lt;= catalogMaxPages AndAlso hasMorePages]</While.Condition>
                       <Sequence DisplayName="Download and Parse Single Catalog Page" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Page">
-                        <Assign DisplayName="Build Products JSON Page URL" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Url">
+                        <Assign DisplayName="Build Products JSON Page URL from Config Template" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Url">
                           <Assign.To><OutArgument x:TypeArguments="x:String">[pageUrl]</OutArgument></Assign.To>
-                          <Assign.Value><InArgument x:TypeArguments="x:String">[baseUrl &amp; "/products.json?limit=250&amp;page=" &amp; pageNum.ToString]</InArgument></Assign.Value>
+                          <Assign.Value><InArgument x:TypeArguments="x:String">[String.Format(catalogEndpointTemplate, baseUrl, catalogPageLimit, pageNum)]</InArgument></Assign.Value>
                         </Assign>
                         <Assign DisplayName="Reset Rate-Limit Attempt Counter" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Att1">
                           <Assign.To><OutArgument x:TypeArguments="x:Int32">[attempt]</OutArgument></Assign.To>
@@ -258,7 +308,7 @@
                           <Assign.Value><InArgument x:TypeArguments="x:String">[String.Empty]</InArgument></Assign.Value>
                         </Assign>
                         <While DisplayName="GET Catalog Page with HTTP 429 Backoff" sap2010:WorkflowViewState.IdRef="While_SGPP_429">
-                          <While.Condition>[attempt &lt;= 3 AndAlso Not pageFetched]</While.Condition>
+                          <While.Condition>[attempt &lt;= max429Attempts AndAlso Not pageFetched]</While.Condition>
                           <Sequence DisplayName="Execute HTTP GET Request" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Get">
                             <Assign DisplayName="Send HTTP GET to Storefront" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Resp">
                               <Assign.To><OutArgument x:TypeArguments="snh:HttpResponseMessage">[httpResponse]</OutArgument></Assign.To>
@@ -271,7 +321,7 @@
                             <If Condition="[statusCode = 429]" DisplayName="If Rate-Limited Wait Backoff Delay" sap2010:WorkflowViewState.IdRef="If_SGPP_429">
                               <If.Then>
                                 <Sequence DisplayName="Backoff Delay on HTTP 429" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Wait429">
-                                  <Delay DisplayName="Delay for HTTP 429 Backoff" Duration="[TimeSpan.FromMilliseconds(2500 * attempt)]" sap2010:WorkflowViewState.IdRef="Delay_SGPP_429" />
+                                  <Delay DisplayName="Delay for HTTP 429 Backoff" Duration="[TimeSpan.FromMilliseconds(backoffBaseMs * attempt)]" sap2010:WorkflowViewState.IdRef="Delay_SGPP_429" />
                                   <Assign DisplayName="Increment Attempt Counter" sap2010:WorkflowViewState.IdRef="Assign_SGPP_IncAtt">
                                     <Assign.To><OutArgument x:TypeArguments="x:Int32">[attempt]</OutArgument></Assign.To>
                                     <Assign.Value><InArgument x:TypeArguments="x:Int32">[attempt + 1]</InArgument></Assign.Value>
@@ -331,7 +381,7 @@
                         </Assign>
                         <Assign DisplayName="Determine Whether Additional Pages Exist" sap2010:WorkflowViewState.IdRef="Assign_SGPP_MoreCheck">
                           <Assign.To><OutArgument x:TypeArguments="x:Boolean">[hasMorePages]</OutArgument></Assign.To>
-                          <Assign.Value><InArgument x:TypeArguments="x:Boolean">[pageProducts IsNot Nothing AndAlso pageProducts.Count &gt;= 250]</InArgument></Assign.Value>
+                          <Assign.Value><InArgument x:TypeArguments="x:Boolean">[pageProducts IsNot Nothing AndAlso pageProducts.Count &gt;= catalogPageLimit]</InArgument></Assign.Value>
                         </Assign>
                         <If Condition="[hasMorePages]" DisplayName="Throttle Before Requesting Next Catalog Page" sap2010:WorkflowViewState.IdRef="If_SGPP_NextPg">
                           <If.Then>
@@ -536,9 +586,9 @@
                       <Assign.To><OutArgument x:TypeArguments="x:String">[sizePattern]</OutArgument></Assign.To>
                       <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.Equals(unitType, "Oz", StringComparison.OrdinalIgnoreCase), "(\d+(?:[\.,]\d+)?)\s*(?:fl\.?\s*)?oz\b", "(\d+(?:[\.,]\d+)?)\s*(?:ml|g)\b")]</InArgument></Assign.Value>
                     </Assign>
-                    <Assign DisplayName="Set Numeric Size Tolerance" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SzTol">
+                    <Assign DisplayName="Set Numeric Size Tolerance from Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SzTol">
                       <Assign.To><OutArgument x:TypeArguments="x:Double">[sizeTolerance]</OutArgument></Assign.To>
-                      <Assign.Value><InArgument x:TypeArguments="x:Double">[If(String.Equals(unitType, "Oz", StringComparison.OrdinalIgnoreCase), 0.15, 5.0)]</InArgument></Assign.Value>
+                      <Assign.Value><InArgument x:TypeArguments="x:Double">[If(String.Equals(unitType, "Oz", StringComparison.OrdinalIgnoreCase), sizeTolOz, sizeTolMl)]</InArgument></Assign.Value>
                     </Assign>
                     <ui:ForEach x:TypeArguments="s:Tuple(x:Int32, x:String, njl:JObject)" CurrentIndex="{x:Null}" DisplayName="For Each Ranked Name Candidate" sap2010:WorkflowViewState.IdRef="ForEach_SGPP_Cand" Values="[nameCandidates]">
                       <ui:ForEach.Body>
@@ -698,7 +748,7 @@
                             <Assign.To><OutArgument x:TypeArguments="x:Double">[regularPrice]</OutArgument></Assign.To>
                             <Assign.Value><InArgument x:TypeArguments="x:Double">[Math.Round(If(hasCompare AndAlso compareVal &gt; priceVal, compareVal, priceVal), 2)]</InArgument></Assign.Value>
                           </Assign>
-                          <If Condition="[Not hasPrice OrElse regularPrice &lt;= 0 OrElse regularPrice &gt; 2000]" DisplayName="Validate Regular Price Range" sap2010:WorkflowViewState.IdRef="If_SGPP_InvP">
+                          <If Condition="[Not hasPrice OrElse regularPrice &lt; minValidPrice OrElse regularPrice &gt; maxValidPrice]" DisplayName="Validate Regular Price Range Against Config Bounds" sap2010:WorkflowViewState.IdRef="If_SGPP_InvP">
                             <If.Then>
                               <Sequence DisplayName="Set Invalid Price Outcome" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_InvP">
                                 <Assign DisplayName="Set Status to Invalid Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_InvSt">

@@ -45,6 +45,8 @@
   <Sequence sap2010:Annotation.AnnotationText="Clears Google Chrome browser cache (All Time) prior to price extraction using native UiPath activities. Safely closes Chrome, iterates through Default profile cache folders (Cache, Code Cache, GPUCache), and removes cached files while ignoring any locked entries." DisplayName="Browser_ClearChromeCache" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_1">
     <Sequence.Variables>
       <Variable x:TypeArguments="x:Int32" Name="filesCleared" />
+      <Variable x:TypeArguments="x:String" Name="browserProcessName" />
+      <Variable x:TypeArguments="x:String" Name="cacheSubfoldersCsv" />
       <Variable x:TypeArguments="x:String" Name="defaultProfilePath" />
       <Variable x:TypeArguments="s:String[]" Name="cacheDirectories" />
       <Variable x:TypeArguments="x:Boolean" Name="dirExists" />
@@ -53,10 +55,18 @@
     <If Condition="[Not in_Config.ContainsKey(&quot;ClearChromeCacheOnInit&quot;) OrElse Convert.ToBoolean(in_Config(&quot;ClearChromeCacheOnInit&quot;))]" DisplayName="If ClearChromeCacheOnInit Enabled" sap2010:WorkflowViewState.IdRef="If_BCCC_1">
       <If.Then>
         <Sequence DisplayName="Close Chrome and Clear Cache Directories" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_2">
-          <Sequence sap2010:Annotation.AnnotationText="Terminates any open Google Chrome instances so cached files are unlocked before deletion." DisplayName="1. Close Running Chrome Processes" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_Kill">
+          <Sequence sap2010:Annotation.AnnotationText="Terminates any open Google Chrome instances using the process name configured in Config(&quot;BrowserProcessName&quot;) so cached files are unlocked before deletion." DisplayName="1. Close Running Chrome Processes" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_Kill">
+            <Assign DisplayName="Read BrowserProcessName from Config" sap2010:WorkflowViewState.IdRef="Assign_BCCC_Proc">
+              <Assign.To>
+                <OutArgument x:TypeArguments="x:String">[browserProcessName]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("BrowserProcessName"), in_Config("BrowserProcessName").ToString.Trim, "chrome")]</InArgument>
+              </Assign.Value>
+            </Assign>
             <TryCatch DisplayName="Try Kill Chrome" sap2010:WorkflowViewState.IdRef="TryCatch_BCCC_1">
               <TryCatch.Try>
-                <ui:KillProcess AppliesTo="{x:Null}" Process="{x:Null}" ContinueOnError="True" DisplayName="Kill Chrome Process" sap2010:WorkflowViewState.IdRef="KillProcess_BCCC_1" ProcessName="chrome" />
+                <ui:KillProcess AppliesTo="{x:Null}" Process="{x:Null}" ContinueOnError="True" DisplayName="Kill Chrome Process" sap2010:WorkflowViewState.IdRef="KillProcess_BCCC_1" ProcessName="[browserProcessName]" />
               </TryCatch.Try>
               <TryCatch.Catches>
                 <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_BCCC_1">
@@ -90,12 +100,20 @@
                 <InArgument x:TypeArguments="x:String">[Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google", "Chrome", "User Data", "Default")]</InArgument>
               </Assign.Value>
             </Assign>
-            <Assign DisplayName="Define Target Chrome Cache Folders" sap2010:WorkflowViewState.IdRef="Assign_BCCC_3">
+            <Assign DisplayName="Read ChromeCacheSubfolders from Config" sap2010:WorkflowViewState.IdRef="Assign_BCCC_SubCsv">
+              <Assign.To>
+                <OutArgument x:TypeArguments="x:String">[cacheSubfoldersCsv]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("ChromeCacheSubfolders"), in_Config("ChromeCacheSubfolders").ToString, "Cache,Code Cache,GPUCache")]</InArgument>
+              </Assign.Value>
+            </Assign>
+            <Assign DisplayName="Build Target Chrome Cache Folder Paths from Config" sap2010:WorkflowViewState.IdRef="Assign_BCCC_3">
               <Assign.To>
                 <OutArgument x:TypeArguments="s:String[]">[cacheDirectories]</OutArgument>
               </Assign.To>
               <Assign.Value>
-                <InArgument x:TypeArguments="s:String[]">[New String() {Path.Combine(defaultProfilePath, "Cache"), Path.Combine(defaultProfilePath, "Code Cache"), Path.Combine(defaultProfilePath, "GPUCache")}]</InArgument>
+                <InArgument x:TypeArguments="s:String[]">[cacheSubfoldersCsv.Split(","c, StringSplitOptions.RemoveEmptyEntries).Select(Function(sf) Path.Combine(defaultProfilePath, sf.Trim)).ToArray]</InArgument>
               </Assign.Value>
             </Assign>
             <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="For Each Chrome Cache Folder" sap2010:WorkflowViewState.IdRef="ForEach_BCCC_Dir" Values="[cacheDirectories]">
