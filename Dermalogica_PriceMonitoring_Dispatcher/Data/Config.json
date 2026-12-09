@@ -16,6 +16,7 @@
     "DefaultAlertRecipients": "Alejandro.Lupian@accelirate.com",
     "DefaultEnableEmail": true,
     "InputSheetName": "Pricing Report",
+    "MaxHeaderScanRows": 20,
     "OutlookAccount": "Alejandro.Lupian@accelirate.com",
     "AlertEmailSubjectPrefix": "[Dermalogica Price Monitoring - Dispatcher ALERT]"
   },

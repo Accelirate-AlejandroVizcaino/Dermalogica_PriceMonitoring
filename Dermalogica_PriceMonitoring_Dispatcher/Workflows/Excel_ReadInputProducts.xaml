@@ -63,6 +63,7 @@
       <Variable x:TypeArguments="x:Boolean" Name="fileExists" />
       <Variable x:TypeArguments="sd:DataTable" Name="dt_Raw" />
       <Variable x:TypeArguments="x:Int32" Name="headerRowIdx" />
+      <Variable x:TypeArguments="x:Int32" Name="maxHeaderScanRows" />
       <Variable x:TypeArguments="x:Int32" Name="skuCol" />
       <Variable x:TypeArguments="x:Int32" Name="itemCol" />
       <Variable x:TypeArguments="x:Int32" Name="ozCol" />
@@ -160,6 +161,14 @@
           <InArgument x:TypeArguments="x:Int32">-1</InArgument>
         </Assign.Value>
       </Assign>
+      <Assign DisplayName="Resolve MaxHeaderScanRows from Config" sap2010:WorkflowViewState.IdRef="Assign_ERIP_MaxScan">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Int32">[maxHeaderScanRows]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Int32">[If(in_Config.ContainsKey("MaxHeaderScanRows"), Convert.ToInt32(in_Config("MaxHeaderScanRows")), 20)]</InArgument>
+        </Assign.Value>
+      </Assign>
       <Assign DisplayName="Start Header Scan at Row 0" sap2010:WorkflowViewState.IdRef="Assign_ERIP_H6">
         <Assign.To>
           <OutArgument x:TypeArguments="x:Int32">[rowCursor]</OutArgument>
@@ -169,7 +178,7 @@
         </Assign.Value>
       </Assign>
       <While DisplayName="Scan Top Rows for Header Columns" sap2010:WorkflowViewState.IdRef="While_ERIP_Header">
-        <While.Condition>[rowCursor &lt; Math.Min(20, dt_Raw.Rows.Count) AndAlso headerRowIdx &lt; 0]</While.Condition>
+        <While.Condition>[rowCursor &lt; Math.Min(maxHeaderScanRows, dt_Raw.Rows.Count) AndAlso headerRowIdx &lt; 0]</While.Condition>
         <Sequence DisplayName="Inspect Current Candidate Header Row" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_ScanRow">
           <Assign DisplayName="Reset Candidate Column Cursor" sap2010:WorkflowViewState.IdRef="Assign_ERIP_C0">
             <Assign.To>
