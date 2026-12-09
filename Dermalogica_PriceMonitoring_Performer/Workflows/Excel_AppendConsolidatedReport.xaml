@@ -10,7 +10,6 @@
   <sap2010:WorkflowViewState.IdRef>Excel_AppendConsolidatedReport_1</sap2010:WorkflowViewState.IdRef>
   <TextExpression.NamespacesForImplementation>
     <sco:Collection x:TypeArguments="x:String">
-      <x:String>ClosedXML.Excel</x:String>
       <x:String>GlobalConstantsNamespace</x:String>
       <x:String>GlobalVariablesNamespace</x:String>
       <x:String>Microsoft.VisualBasic</x:String>
@@ -27,11 +26,12 @@
       <x:String>System.Linq</x:String>
       <x:String>UiPath.Core</x:String>
       <x:String>UiPath.Core.Activities</x:String>
+      <x:String>UiPath.Excel</x:String>
+      <x:String>UiPath.Excel.Activities</x:String>
     </sco:Collection>
   </TextExpression.NamespacesForImplementation>
   <TextExpression.ReferencesForImplementation>
     <sco:Collection x:TypeArguments="AssemblyReference">
-      <AssemblyReference>ClosedXML</AssemblyReference>
       <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
       <AssemblyReference>mscorlib</AssemblyReference>
       <AssemblyReference>System</AssemblyReference>
@@ -55,53 +55,291 @@
       <AssemblyReference>UiPath.Workflow</AssemblyReference>
     </sco:Collection>
   </TextExpression.ReferencesForImplementation>
-  <Sequence sap2010:Annotation.AnnotationText="Creates or appends daily price monitoring results to the single-sheet Consolidated Report workbook with a filterable Date column, AutoFilter enabled, dynamic site columns with country currency symbols, RowStatus (Complete/Partial), and Notes." DisplayName="Excel_AppendConsolidatedReport" sap2010:WorkflowViewState.IdRef="Sequence_EACR_1">
+  <Sequence sap2010:Annotation.AnnotationText="Creates or appends daily price monitoring results to the single-sheet Consolidated Report workbook using native UiPath ReadRange, DataTable, and WriteRange activities, maintaining a filterable Date column, dynamic regional site columns with local currency symbols, RowStatus, and Notes." DisplayName="Excel_AppendConsolidatedReport" sap2010:WorkflowViewState.IdRef="Sequence_EACR_1">
     <Sequence.Variables>
       <Variable x:TypeArguments="sd:DataTable" Name="dt_Ledger" />
       <Variable x:TypeArguments="x:String" Name="sheetName" />
       <Variable x:TypeArguments="x:String" Name="runDate" />
+      <Variable x:TypeArguments="x:String" Name="runTs" />
+      <Variable x:TypeArguments="x:Boolean" Name="consolidatedExists" />
+      <Variable x:TypeArguments="sd:DataTable" Name="dt_Consolidated" />
+      <Variable x:TypeArguments="scg:List(x:String)" Name="orderedSkus" />
+      <Variable x:TypeArguments="scg:List(x:String)" Name="siteCodes" />
+      <Variable x:TypeArguments="scg:Dictionary(x:String, x:String)" Name="siteNameMap" />
+      <Variable x:TypeArguments="scg:Dictionary(x:String, sd:DataRow)" Name="lookupMap" />
+      <Variable x:TypeArguments="sd:DataRow" Name="firstProdRow" />
+      <Variable x:TypeArguments="sd:DataRow" Name="newRow" />
+      <Variable x:TypeArguments="x:String" Name="lookupKey" />
+      <Variable x:TypeArguments="sd:DataRow" Name="matchedRow" />
+      <Variable x:TypeArguments="x:String" Name="cellValue" />
+      <Variable x:TypeArguments="x:String" Name="rowNotes" />
     </Sequence.Variables>
-    <Assign DisplayName="Get ResultsLedger" sap2010:WorkflowViewState.IdRef="Assign_EACR_1">
-      <Assign.To>
-        <OutArgument x:TypeArguments="sd:DataTable">[dt_Ledger]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="sd:DataTable">[CType(in_Config("ResultsLedger"), System.Data.DataTable)]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <Assign DisplayName="Get ConsolidatedReportPath" sap2010:WorkflowViewState.IdRef="Assign_EACR_2">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:String">[out_ConsolidatedPath]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[in_Config("ConsolidatedReportPath").ToString.Trim]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <Assign DisplayName="Get ConsolidatedSheetName" sap2010:WorkflowViewState.IdRef="Assign_EACR_3">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:String">[sheetName]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("ConsolidatedSheetName"), in_Config("ConsolidatedSheetName").ToString.Trim, "Consolidated Report")]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <Assign DisplayName="Get RunDate" sap2010:WorkflowViewState.IdRef="Assign_EACR_4">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:String">[runDate]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("RunDate"), in_Config("RunDate").ToString.Trim, DateTime.Now.ToString("yyyy-MM-dd"))]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Creates or opens the single-sheet Consolidated Report workbook, ensures dynamic site columns exist, appends today's product rows with Date + RunTimestamp + RowStatus + Notes, and enables Excel AutoFilter on Row 1." Code="If in_dtLedger Is Nothing OrElse in_dtLedger.Rows.Count = 0 Then&#xA;    out_RowsAppended = 0&#xA;    Return&#xA;End If&#xA;&#xA;Dim parentDir As String = System.IO.Path.GetDirectoryName(in_ConsolidatedPath)&#xA;If Not String.IsNullOrWhiteSpace(parentDir) AndAlso Not System.IO.Directory.Exists(parentDir) Then&#xA;    System.IO.Directory.CreateDirectory(parentDir)&#xA;End If&#xA;&#xA;Dim products = in_dtLedger.AsEnumerable() _&#xA;    .GroupBy(Function(r) r(&quot;SKU&quot;).ToString().Trim(), StringComparer.OrdinalIgnoreCase) _&#xA;    .Select(Function(g) New With {&#xA;        .RowIndex = g.Min(Function(x) Convert.ToInt32(x(&quot;RowIndex&quot;))),&#xA;        .SKU = g.Key,&#xA;        .Item = g.First()(&quot;Item&quot;).ToString().Trim(),&#xA;        .SizeOz = g.First()(&quot;SizeOz&quot;).ToString().Trim(),&#xA;        .SizeMl = g.First()(&quot;SizeMl&quot;).ToString().Trim()&#xA;    }) _&#xA;    .OrderBy(Function(p) p.RowIndex) _&#xA;    .ToList()&#xA;&#xA;Dim siteList = in_dtLedger.AsEnumerable() _&#xA;    .GroupBy(Function(r) r(&quot;SiteCode&quot;).ToString().Trim(), StringComparer.OrdinalIgnoreCase) _&#xA;    .Select(Function(g) New With {&#xA;        .SiteCode = g.Key,&#xA;        .SiteName = g.First()(&quot;SiteName&quot;).ToString().Trim(),&#xA;        .CurrencySymbol = g.First()(&quot;CurrencySymbol&quot;).ToString().Trim()&#xA;    }) _&#xA;    .ToList()&#xA;&#xA;Dim lookup As New System.Collections.Generic.Dictionary(Of String, System.Data.DataRow)(StringComparer.OrdinalIgnoreCase)&#xA;For Each r As System.Data.DataRow In in_dtLedger.Rows&#xA;    lookup(r(&quot;SKU&quot;).ToString().Trim() &amp; &quot;|&quot; &amp; r(&quot;SiteCode&quot;).ToString().Trim()) = r&#xA;Next&#xA;&#xA;Dim wb As ClosedXML.Excel.XLWorkbook = Nothing&#xA;Dim isNew As Boolean = Not System.IO.File.Exists(in_ConsolidatedPath)&#xA;Try&#xA;    wb = If(isNew, New ClosedXML.Excel.XLWorkbook(), New ClosedXML.Excel.XLWorkbook(in_ConsolidatedPath))&#xA;    Dim ws As ClosedXML.Excel.IXLWorksheet = Nothing&#xA;    If wb.Worksheets.Contains(in_SheetName) Then&#xA;        ws = wb.Worksheet(in_SheetName)&#xA;    Else&#xA;        ws = wb.Worksheets.Add(in_SheetName)&#xA;        isNew = True&#xA;    End If&#xA;&#xA;    Dim headerBg = ClosedXML.Excel.XLColor.FromHtml(&quot;#1F4E78&quot;)&#xA;    Dim colMap As New System.Collections.Generic.Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)&#xA;&#xA;    If isNew OrElse ws.LastRowUsed() Is Nothing Then&#xA;        Dim initialCols As New System.Collections.Generic.List(Of String) From {&quot;Date&quot;, &quot;RunTimestamp&quot;, &quot;SKU&quot;, &quot;Item&quot;, &quot;Oz&quot;, &quot;ml&quot;}&#xA;        For Each s In siteList&#xA;            initialCols.Add(s.SiteName)&#xA;        Next&#xA;        initialCols.Add(&quot;RowStatus&quot;)&#xA;        initialCols.Add(&quot;Notes&quot;)&#xA;        For i As Integer = 0 To initialCols.Count - 1&#xA;            Dim c As Integer = i + 1&#xA;            ws.Cell(1, c).Value = initialCols(i)&#xA;            ws.Cell(1, c).Style.Font.Bold = True&#xA;            ws.Cell(1, c).Style.Font.FontColor = ClosedXML.Excel.XLColor.White&#xA;            ws.Cell(1, c).Style.Fill.BackgroundColor = headerBg&#xA;            ws.Cell(1, c).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;            colMap(initialCols(i)) = c&#xA;        Next&#xA;        ws.SheetView.FreezeRows(1)&#xA;    Else&#xA;        Dim lastCol As Integer = ws.LastColumnUsed().ColumnNumber()&#xA;        For c As Integer = 1 To lastCol&#xA;            Dim h As String = ws.Cell(1, c).GetString().Trim()&#xA;            If Not String.IsNullOrWhiteSpace(h) AndAlso Not colMap.ContainsKey(h) Then&#xA;                colMap(h) = c&#xA;            End If&#xA;        Next&#xA;        ' Dynamically append any newly configured site columns not yet in consolidated sheet&#xA;        For Each s In siteList&#xA;            If Not colMap.ContainsKey(s.SiteName) Then&#xA;                lastCol += 1&#xA;                ws.Cell(1, lastCol).Value = s.SiteName&#xA;                ws.Cell(1, lastCol).Style.Font.Bold = True&#xA;                ws.Cell(1, lastCol).Style.Font.FontColor = ClosedXML.Excel.XLColor.White&#xA;                ws.Cell(1, lastCol).Style.Fill.BackgroundColor = headerBg&#xA;                ws.Cell(1, lastCol).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;                colMap(s.SiteName) = lastCol&#xA;            End If&#xA;        Next&#xA;    End If&#xA;&#xA;    Dim nextRow As Integer = If(ws.LastRowUsed() IsNot Nothing, ws.LastRowUsed().RowNumber() + 1, 2)&#xA;    Dim runTs As String = DateTime.Now.ToString(&quot;yyyy-MM-dd HH:mm:ss&quot;)&#xA;    Dim parsedDate As DateTime&#xA;    Dim hasDate As Boolean = DateTime.TryParseExact(in_RunDate, &quot;yyyy-MM-dd&quot;, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, parsedDate)&#xA;    Dim appended As Integer = 0&#xA;&#xA;    For Each prod In products&#xA;        If hasDate Then&#xA;            ws.Cell(nextRow, colMap(&quot;Date&quot;)).Value = parsedDate&#xA;            ws.Cell(nextRow, colMap(&quot;Date&quot;)).Style.DateFormat.Format = &quot;yyyy-MM-dd&quot;&#xA;        Else&#xA;            ws.Cell(nextRow, colMap(&quot;Date&quot;)).Value = in_RunDate&#xA;        End If&#xA;        ws.Cell(nextRow, colMap(&quot;RunTimestamp&quot;)).Value = runTs&#xA;        ws.Cell(nextRow, colMap(&quot;SKU&quot;)).Value = prod.SKU&#xA;        ws.Cell(nextRow, colMap(&quot;Item&quot;)).Value = prod.Item&#xA;        Dim dTmp As Double&#xA;        If Double.TryParse(prod.SizeOz, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, dTmp) Then&#xA;            ws.Cell(nextRow, colMap(&quot;Oz&quot;)).Value = dTmp&#xA;        Else&#xA;            ws.Cell(nextRow, colMap(&quot;Oz&quot;)).Value = prod.SizeOz&#xA;        End If&#xA;        If Double.TryParse(prod.SizeMl, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, dTmp) Then&#xA;            ws.Cell(nextRow, colMap(&quot;ml&quot;)).Value = dTmp&#xA;        Else&#xA;            ws.Cell(nextRow, colMap(&quot;ml&quot;)).Value = prod.SizeMl&#xA;        End If&#xA;&#xA;        Dim rowIssues As New System.Collections.Generic.List(Of String)()&#xA;        For Each s In siteList&#xA;            Dim cell = ws.Cell(nextRow, colMap(s.SiteName))&#xA;            Dim key As String = prod.SKU &amp; &quot;|&quot; &amp; s.SiteCode&#xA;            If lookup.ContainsKey(key) Then&#xA;                Dim r As System.Data.DataRow = lookup(key)&#xA;                Dim status As String = r(&quot;Status&quot;).ToString().Trim()&#xA;                Dim hasNum As Boolean = Convert.ToBoolean(r(&quot;HasNumericPrice&quot;))&#xA;                If String.Equals(status, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase) AndAlso hasNum Then&#xA;                    cell.Value = Convert.ToDouble(r(&quot;PriceNumeric&quot;))&#xA;                    Dim sym As String = s.CurrencySymbol.Replace(&quot;&quot;&quot;&quot;, &quot;&quot;)&#xA;                    cell.Style.NumberFormat.Format = &quot;&quot;&quot;&quot; &amp; sym &amp; &quot;&quot;&quot;#,##0.00&quot;&#xA;                Else&#xA;                    cell.Value = status&#xA;                    cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#FCE4D6&quot;)&#xA;                    rowIssues.Add(s.SiteCode &amp; &quot;: &quot; &amp; status)&#xA;                End If&#xA;            Else&#xA;                cell.Value = &quot;Not Processed&quot;&#xA;                rowIssues.Add(s.SiteCode &amp; &quot;: Not Processed&quot;)&#xA;            End If&#xA;        Next&#xA;&#xA;        If colMap.ContainsKey(&quot;RowStatus&quot;) Then&#xA;            ws.Cell(nextRow, colMap(&quot;RowStatus&quot;)).Value = If(rowIssues.Count = 0, &quot;Complete&quot;, &quot;Partial&quot;)&#xA;        End If&#xA;        If colMap.ContainsKey(&quot;Notes&quot;) Then&#xA;            ws.Cell(nextRow, colMap(&quot;Notes&quot;)).Value = String.Join(&quot;; &quot;, rowIssues)&#xA;        End If&#xA;        nextRow += 1&#xA;        appended += 1&#xA;    Next&#xA;&#xA;    Dim finalRow As Integer = ws.LastRowUsed().RowNumber()&#xA;    Dim finalCol As Integer = ws.LastColumnUsed().ColumnNumber()&#xA;    ws.Range(1, 1, finalRow, finalCol).SetAutoFilter(True)&#xA;    ws.Columns().AdjustToContents()&#xA;    wb.SaveAs(in_ConsolidatedPath)&#xA;    out_RowsAppended = appended&#xA;Finally&#xA;    If wb IsNot Nothing Then wb.Dispose()&#xA;End Try" DisplayName="Append Daily Rows to Single-Sheet Consolidated Report" sap2010:WorkflowViewState.IdRef="InvokeCode_EACR_1">
-      <ui:InvokeCode.Arguments>
-        <InArgument x:TypeArguments="sd:DataTable" x:Key="in_dtLedger">[dt_Ledger]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_ConsolidatedPath">[out_ConsolidatedPath]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_SheetName">[sheetName]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_RunDate">[runDate]</InArgument>
-        <OutArgument x:TypeArguments="x:Int32" x:Key="out_RowsAppended">[out_RowsAppended]</OutArgument>
-      </ui:InvokeCode.Arguments>
-    </ui:InvokeCode>
+    <Sequence sap2010:Annotation.AnnotationText="Reads ConsolidatedReportPath, sheet name, RunDate, and ResultsLedger from Config and verifies there are results to append." DisplayName="1. Initialize Parameters and Validate Ledger" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Init">
+      <Assign DisplayName="Get ResultsLedger" sap2010:WorkflowViewState.IdRef="Assign_EACR_1">
+        <Assign.To><OutArgument x:TypeArguments="sd:DataTable">[dt_Ledger]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="sd:DataTable">[CType(in_Config("ResultsLedger"), System.Data.DataTable)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Get ConsolidatedReportPath" sap2010:WorkflowViewState.IdRef="Assign_EACR_2">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[out_ConsolidatedPath]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[in_Config("ConsolidatedReportPath").ToString.Trim]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Get ConsolidatedSheetName" sap2010:WorkflowViewState.IdRef="Assign_EACR_3">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[sheetName]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("ConsolidatedSheetName"), in_Config("ConsolidatedSheetName").ToString.Trim, "Consolidated Report")]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Get RunDate" sap2010:WorkflowViewState.IdRef="Assign_EACR_4">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[runDate]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("RunDate"), in_Config("RunDate").ToString.Trim, DateTime.Now.ToString("yyyy-MM-dd"))]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Capture RunTimestamp" sap2010:WorkflowViewState.IdRef="Assign_EACR_Ts">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[runTs]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Initialize out_RowsAppended" sap2010:WorkflowViewState.IdRef="Assign_EACR_Cnt0">
+        <Assign.To><OutArgument x:TypeArguments="x:Int32">[out_RowsAppended]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Int32">0</InArgument></Assign.Value>
+      </Assign>
+    </Sequence>
+    <If Condition="[dt_Ledger IsNot Nothing AndAlso dt_Ledger.Rows.Count &gt; 0]" DisplayName="If ResultsLedger Has Rows to Append" sap2010:WorkflowViewState.IdRef="If_EACR_HasData">
+      <If.Then>
+        <Sequence DisplayName="Update Single-Sheet Consolidated Report" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Main">
+          <Sequence sap2010:Annotation.AnnotationText="Extracts distinct ordered SKUs, distinct active regional sites, and builds a fast (SKU|SiteCode) lookup map." DisplayName="2. Prepare Ordered Products, Sites, and Lookup Map" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Prep">
+            <Assign DisplayName="Collect Distinct SKUs Preserving Input Order" sap2010:WorkflowViewState.IdRef="Assign_EACR_Skus">
+              <Assign.To><OutArgument x:TypeArguments="scg:List(x:String)">[orderedSkus]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r("SKU").ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) g.Min(Function(x) Convert.ToInt32(x("RowIndex")))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Collect Distinct SiteCodes Grouped by Currency" sap2010:WorkflowViewState.IdRef="Assign_EACR_Sites">
+              <Assign.To><OutArgument x:TypeArguments="scg:List(x:String)">[siteCodes]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r("SiteCode").ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) If(g.First()("CurrencyGroup").ToString.Equals("USD", StringComparison.OrdinalIgnoreCase), 0, If(g.First()("CurrencyGroup").ToString.Equals("GBP", StringComparison.OrdinalIgnoreCase), 1, If(g.First()("CurrencyGroup").ToString.Equals("EURO", StringComparison.OrdinalIgnoreCase), 2, 3)))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Initialize Site Name Dictionary" sap2010:WorkflowViewState.IdRef="Assign_EACR_NameMap">
+              <Assign.To><OutArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[siteNameMap]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Initialize SKU x Site Lookup Dictionary" sap2010:WorkflowViewState.IdRef="Assign_EACR_LookMap">
+              <Assign.To><OutArgument x:TypeArguments="scg:Dictionary(x:String, sd:DataRow)">[lookupMap]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="scg:Dictionary(x:String, sd:DataRow)">[New Dictionary(Of String, System.Data.DataRow)(StringComparer.OrdinalIgnoreCase)]</InArgument></Assign.Value>
+            </Assign>
+            <ui:ForEachRow ColumnNames="{x:Null}" CurrentIndex="{x:Null}" DataTable="[dt_Ledger]" DisplayName="Populate Site Names and Result Lookup Map" sap2010:WorkflowViewState.IdRef="ForEachRow_EACR_Map">
+              <ui:ForEachRow.Body>
+                <ActivityAction x:TypeArguments="sd:DataRow">
+                  <ActivityAction.Argument>
+                    <DelegateInArgument x:TypeArguments="sd:DataRow" Name="r" />
+                  </ActivityAction.Argument>
+                  <Sequence DisplayName="Index Ledger Row" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Idx">
+                    <Assign DisplayName="Map SiteCode to SiteName" sap2010:WorkflowViewState.IdRef="Assign_EACR_SName">
+                      <Assign.To><OutArgument x:TypeArguments="x:String">[siteNameMap(r("SiteCode").ToString.Trim)]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:String">[r("SiteName").ToString.Trim]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Store Result Row in Lookup Map" sap2010:WorkflowViewState.IdRef="Assign_EACR_Look">
+                      <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[lookupMap(r("SKU").ToString.Trim &amp; "|" &amp; r("SiteCode").ToString.Trim)]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[r]</InArgument></Assign.Value>
+                    </Assign>
+                  </Sequence>
+                </ActivityAction>
+              </ui:ForEachRow.Body>
+            </ui:ForEachRow>
+          </Sequence>
+          <Sequence sap2010:Annotation.AnnotationText="Loads the existing single-sheet Consolidated workbook via ReadRange if present, or initializes a fresh schema with Date, RunTimestamp, product columns, dynamic site columns, RowStatus, and Notes." DisplayName="3. Load Existing or Initialize Consolidated Schema" sap2010:WorkflowViewState.IdRef="Sequence_EACR_LoadOrInit">
+            <ui:CreateDirectory ContinueOnError="{x:Null}" Output="{x:Null}" DisplayName="Ensure Consolidated Output Directory Exists" sap2010:WorkflowViewState.IdRef="CreateDirectory_EACR_1" Path="[Path.GetDirectoryName(out_ConsolidatedPath)]" />
+            <ui:PathExists Resource="{x:Null}" DisplayName="Check Consolidated Workbook Exists" Exists="[consolidatedExists]" sap2010:WorkflowViewState.IdRef="PathExists_EACR_1" Path="[out_ConsolidatedPath]" PathType="File" />
+            <If Condition="[consolidatedExists]" DisplayName="If Consolidated Workbook Already Exists" sap2010:WorkflowViewState.IdRef="If_EACR_Exists">
+              <If.Then>
+                <Sequence DisplayName="Read Existing Consolidated Sheet and Ensure Dynamic Site Columns" sap2010:WorkflowViewState.IdRef="Sequence_EACR_ReadExist">
+                  <ui:ReadRange Range="{x:Null}" AddHeaders="True" DataTable="[dt_Consolidated]" DisplayName="Read Existing Consolidated Sheet" sap2010:WorkflowViewState.IdRef="ReadRange_EACR_1" SheetName="[sheetName]" WorkbookPath="[out_ConsolidatedPath]" />
+                  <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Add Any Newly Configured Regional Site Columns" sap2010:WorkflowViewState.IdRef="ForEach_EACR_DynCol" Values="[siteCodes]">
+                    <ui:ForEach.Body>
+                      <ActivityAction x:TypeArguments="x:String">
+                        <ActivityAction.Argument>
+                          <DelegateInArgument x:TypeArguments="x:String" Name="sCode" />
+                        </ActivityAction.Argument>
+                        <If Condition="[Not dt_Consolidated.Columns.Contains(siteNameMap(sCode))]" DisplayName="If New Site Column Missing" sap2010:WorkflowViewState.IdRef="If_EACR_AddNewSite">
+                          <If.Then>
+                            <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[siteNameMap(sCode)]" DataTable="[dt_Consolidated]" DisplayName="Add New Regional Site Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_NewSite" />
+                          </If.Then>
+                          <If.Else>
+                            <Sequence DisplayName="Site Column Already Exists" sap2010:WorkflowViewState.IdRef="Sequence_EACR_SiteExists" />
+                          </If.Else>
+                        </If>
+                      </ActivityAction>
+                    </ui:ForEach.Body>
+                  </ui:ForEach>
+                </Sequence>
+              </If.Then>
+              <If.Else>
+                <Sequence DisplayName="Initialize Fresh Consolidated Report Schema" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Fresh">
+                  <Assign DisplayName="Create Empty Consolidated DataTable" sap2010:WorkflowViewState.IdRef="Assign_EACR_NewDt">
+                    <Assign.To><OutArgument x:TypeArguments="sd:DataTable">[dt_Consolidated]</OutArgument></Assign.To>
+                    <Assign.Value><InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable(sheetName)]</InArgument></Assign.Value>
+                  </Assign>
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Date" DataTable="[dt_Consolidated]" DisplayName="Add Date Column (Filterable)" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_1" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="RunTimestamp" DataTable="[dt_Consolidated]" DisplayName="Add RunTimestamp Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_2" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SKU" DataTable="[dt_Consolidated]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_3" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Item" DataTable="[dt_Consolidated]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_4" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Oz" DataTable="[dt_Consolidated]" DisplayName="Add Oz Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_5" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="ml" DataTable="[dt_Consolidated]" DisplayName="Add ml Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_6" />
+                  <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Add Dynamic Regional Site Columns" sap2010:WorkflowViewState.IdRef="ForEach_EACR_InitSites" Values="[siteCodes]">
+                    <ui:ForEach.Body>
+                      <ActivityAction x:TypeArguments="x:String">
+                        <ActivityAction.Argument>
+                          <DelegateInArgument x:TypeArguments="x:String" Name="sCode" />
+                        </ActivityAction.Argument>
+                        <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[siteNameMap(sCode)]" DataTable="[dt_Consolidated]" DisplayName="Add Site Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_SiteInit" />
+                      </ActivityAction>
+                    </ui:ForEach.Body>
+                  </ui:ForEach>
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="RowStatus" DataTable="[dt_Consolidated]" DisplayName="Add RowStatus Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_7" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Notes" DataTable="[dt_Consolidated]" DisplayName="Add Notes Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_8" />
+                </Sequence>
+              </If.Else>
+            </If>
+          </Sequence>
+          <Sequence sap2010:Annotation.AnnotationText="Appends one Date-stamped row per product to dt_Consolidated with currency-formatted prices, RowStatus (Complete/Partial), and exception Notes." DisplayName="4. Append Today's Product Rows" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Append">
+            <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="For Each Ordered Product SKU" sap2010:WorkflowViewState.IdRef="ForEach_EACR_Prod" Values="[orderedSkus]">
+              <ui:ForEach.Body>
+                <ActivityAction x:TypeArguments="x:String">
+                  <ActivityAction.Argument>
+                    <DelegateInArgument x:TypeArguments="x:String" Name="skuKey" />
+                  </ActivityAction.Argument>
+                  <Sequence DisplayName="Build and Append Consolidated Row" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Row">
+                    <Assign DisplayName="Get Product Base Info" sap2010:WorkflowViewState.IdRef="Assign_EACR_Prod">
+                      <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[firstProdRow]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_Ledger.AsEnumerable().First(Function(r) String.Equals(r("SKU").ToString.Trim, skuKey, StringComparison.OrdinalIgnoreCase))]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Create New Consolidated Row" sap2010:WorkflowViewState.IdRef="Assign_EACR_NewRow">
+                      <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[newRow]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_Consolidated.NewRow()]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Set Date Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R1">
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("Date")]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Object">[runDate]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Set RunTimestamp Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R2">
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("RunTimestamp")]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Object">[runTs]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Set SKU Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R3">
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("SKU")]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Object">[skuKey]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Set Item Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R4">
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("Item")]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("Item").ToString.Trim]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Set Oz Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R5">
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("Oz")]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("SizeOz").ToString.Trim]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Set ml Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R6">
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("ml")]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("SizeMl").ToString.Trim]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Reset Row Issue Notes" sap2010:WorkflowViewState.IdRef="Assign_EACR_Notes0">
+                      <Assign.To><OutArgument x:TypeArguments="x:String">[rowNotes]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:String">[String.Empty]</InArgument></Assign.Value>
+                    </Assign>
+                    <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Populate Regional Site Prices and Issue Notes" sap2010:WorkflowViewState.IdRef="ForEach_EACR_SiteVals" Values="[siteCodes]">
+                      <ui:ForEach.Body>
+                        <ActivityAction x:TypeArguments="x:String">
+                          <ActivityAction.Argument>
+                            <DelegateInArgument x:TypeArguments="x:String" Name="sCode" />
+                          </ActivityAction.Argument>
+                          <Sequence DisplayName="Set Single Site Cell" sap2010:WorkflowViewState.IdRef="Sequence_EACR_SiteCell">
+                            <Assign DisplayName="Build Lookup Key" sap2010:WorkflowViewState.IdRef="Assign_EACR_Key">
+                              <Assign.To><OutArgument x:TypeArguments="x:String">[lookupKey]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="x:String">[skuKey &amp; "|" &amp; sCode]</InArgument></Assign.Value>
+                            </Assign>
+                            <If Condition="[lookupMap.ContainsKey(lookupKey)]" DisplayName="If Outcome Found for Site" sap2010:WorkflowViewState.IdRef="If_EACR_HasLook">
+                              <If.Then>
+                                <Sequence DisplayName="Evaluate Price vs Exception" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Eval">
+                                  <Assign DisplayName="Get Matched Result Row" sap2010:WorkflowViewState.IdRef="Assign_EACR_GetMatch">
+                                    <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[matchedRow]</OutArgument></Assign.To>
+                                    <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[lookupMap(lookupKey)]</InArgument></Assign.Value>
+                                  </Assign>
+                                  <If Condition="[String.Equals(matchedRow(&quot;Status&quot;).ToString.Trim, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase) AndAlso Convert.ToBoolean(matchedRow(&quot;HasNumericPrice&quot;))]" DisplayName="If Regular Price Captured Successfully" sap2010:WorkflowViewState.IdRef="If_EACR_Succ">
+                                    <If.Then>
+                                      <Assign DisplayName="Use Currency-Formatted Price" sap2010:WorkflowViewState.IdRef="Assign_EACR_FmtP">
+                                        <Assign.To><OutArgument x:TypeArguments="x:String">[cellValue]</OutArgument></Assign.To>
+                                        <Assign.Value><InArgument x:TypeArguments="x:String">[matchedRow("FormattedPrice").ToString.Trim]</InArgument></Assign.Value>
+                                      </Assign>
+                                    </If.Then>
+                                    <If.Else>
+                                      <Sequence DisplayName="Record Exception Status and Note" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Ex">
+                                        <Assign DisplayName="Set Exception Status Text" sap2010:WorkflowViewState.IdRef="Assign_EACR_ExVal">
+                                          <Assign.To><OutArgument x:TypeArguments="x:String">[cellValue]</OutArgument></Assign.To>
+                                          <Assign.Value><InArgument x:TypeArguments="x:String">[matchedRow("Status").ToString.Trim]</InArgument></Assign.Value>
+                                        </Assign>
+                                        <Assign DisplayName="Append Issue to Row Notes" sap2010:WorkflowViewState.IdRef="Assign_EACR_ExNote">
+                                          <Assign.To><OutArgument x:TypeArguments="x:String">[rowNotes]</OutArgument></Assign.To>
+                                          <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.IsNullOrWhiteSpace(rowNotes), sCode &amp; ": " &amp; cellValue, rowNotes &amp; "; " &amp; sCode &amp; ": " &amp; cellValue)]</InArgument></Assign.Value>
+                                        </Assign>
+                                      </Sequence>
+                                    </If.Else>
+                                  </If>
+                                </Sequence>
+                              </If.Then>
+                              <If.Else>
+                                <Sequence DisplayName="Mark Site as Not Processed" sap2010:WorkflowViewState.IdRef="Sequence_EACR_NotProc">
+                                  <Assign DisplayName="Set Not Processed Text" sap2010:WorkflowViewState.IdRef="Assign_EACR_NPVal">
+                                    <Assign.To><OutArgument x:TypeArguments="x:String">[cellValue]</OutArgument></Assign.To>
+                                    <Assign.Value><InArgument x:TypeArguments="x:String">Not Processed</InArgument></Assign.Value>
+                                  </Assign>
+                                  <Assign DisplayName="Append Not Processed Note" sap2010:WorkflowViewState.IdRef="Assign_EACR_NPNote">
+                                    <Assign.To><OutArgument x:TypeArguments="x:String">[rowNotes]</OutArgument></Assign.To>
+                                    <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.IsNullOrWhiteSpace(rowNotes), sCode &amp; ": Not Processed", rowNotes &amp; "; " &amp; sCode &amp; ": Not Processed")]</InArgument></Assign.Value>
+                                  </Assign>
+                                </Sequence>
+                              </If.Else>
+                            </If>
+                            <Assign DisplayName="Write Value to Site Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_WriteSite">
+                              <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow(siteNameMap(sCode))]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="x:Object">[cellValue]</InArgument></Assign.Value>
+                            </Assign>
+                          </Sequence>
+                        </ActivityAction>
+                      </ui:ForEach.Body>
+                    </ui:ForEach>
+                    <If Condition="[dt_Consolidated.Columns.Contains(&quot;RowStatus&quot;)]" DisplayName="Set RowStatus Column" sap2010:WorkflowViewState.IdRef="If_EACR_RowSt">
+                      <If.Then>
+                        <Assign DisplayName="Assign Complete or Partial RowStatus" sap2010:WorkflowViewState.IdRef="Assign_EACR_SetSt">
+                          <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("RowStatus")]</OutArgument></Assign.To>
+                          <Assign.Value><InArgument x:TypeArguments="x:Object">[If(String.IsNullOrWhiteSpace(rowNotes), "Complete", "Partial")]</InArgument></Assign.Value>
+                        </Assign>
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="RowStatus Column Absent" sap2010:WorkflowViewState.IdRef="Sequence_EACR_NoSt" />
+                      </If.Else>
+                    </If>
+                    <If Condition="[dt_Consolidated.Columns.Contains(&quot;Notes&quot;)]" DisplayName="Set Notes Column" sap2010:WorkflowViewState.IdRef="If_EACR_NotesCol">
+                      <If.Then>
+                        <Assign DisplayName="Assign Consolidated Row Notes" sap2010:WorkflowViewState.IdRef="Assign_EACR_SetNotes">
+                          <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("Notes")]</OutArgument></Assign.To>
+                          <Assign.Value><InArgument x:TypeArguments="x:Object">[rowNotes]</InArgument></Assign.Value>
+                        </Assign>
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Notes Column Absent" sap2010:WorkflowViewState.IdRef="Sequence_EACR_NoNotes" />
+                      </If.Else>
+                    </If>
+                    <ui:AddDataRow ArrayRow="{x:Null}" DataRow="[newRow]" DataTable="[dt_Consolidated]" DisplayName="Add Daily Row to Consolidated DataTable" sap2010:WorkflowViewState.IdRef="AddDataRow_EACR_1" />
+                    <Assign DisplayName="Increment Appended Rows Counter" sap2010:WorkflowViewState.IdRef="Assign_EACR_Inc">
+                      <Assign.To><OutArgument x:TypeArguments="x:Int32">[out_RowsAppended]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Int32">[out_RowsAppended + 1]</InArgument></Assign.Value>
+                    </Assign>
+                  </Sequence>
+                </ActivityAction>
+              </ui:ForEach.Body>
+            </ui:ForEach>
+          </Sequence>
+          <Sequence sap2010:Annotation.AnnotationText="Writes the complete updated single-sheet Consolidated Report back to disk using native UiPath Workbook WriteRange." DisplayName="5. Save Consolidated Workbook" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Save">
+            <ui:WriteRange AddHeaders="True" DataTable="[dt_Consolidated]" DisplayName="Write Single-Sheet Consolidated Report via Workbook WriteRange" sap2010:WorkflowViewState.IdRef="WriteRange_EACR_1" SheetName="[sheetName]" StartingCell="A1" WorkbookPath="[out_ConsolidatedPath]" />
+          </Sequence>
+        </Sequence>
+      </If.Then>
+      <If.Else>
+        <Sequence DisplayName="No Results to Append" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Empty" />
+      </If.Else>
+    </If>
     <ui:LogMessage DisplayName="Log Consolidated Report Appended" sap2010:WorkflowViewState.IdRef="LogMessage_EACR_1" Level="Info" Message="[String.Format(&quot;[{0}] Appended {1} row(s) for Date '{2}' into single-sheet Consolidated Report '{3}'.&quot;, in_Config(&quot;logKey&quot;).ToString, out_RowsAppended.ToString, runDate, out_ConsolidatedPath)]" />
   </Sequence>
 </Activity>
