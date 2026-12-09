@@ -72,7 +72,7 @@ Dermalogica_PriceMonitoring/
 
 ## 3. Orchestrator Setup
 
-Create the following resources in your target Orchestrator folder (configured via `OrchestratorFolderPath` in `Data/Config.json`, default: `Shared`):
+Create the following resources in your target Orchestrator folder (configured via `OrchestratorFolderPath` in `Data/Config.json`, default: `Dermalogica`):
 
 ### Queue
 - **Name:** `Dermalogica_PriceMonitoring_Queue`
@@ -91,9 +91,9 @@ Create the following resources in your target Orchestrator folder (configured vi
 | `Dermalogica_AlertRecipients` | Text | Semicolon-separated IT/Support alert recipient emails |
 | `Dermalogica_EnableEmail` | Bool | `True` to send Outlook emails, `False` for dry-run local testing |
 
-### Integration Service (Outlook)
-1. In **UiPath Cloud → Integration Service → Connectors**, select **Microsoft Outlook 365** and click **Connect** using your corporate account (`Alejandro.Lupian@accelirate.com`).
-2. Open `Dermalogica_PriceMonitoring_Performer` in **UiPath Studio**, open `Workflows/Mail_SendReportEmail.xaml`, and select your active **Microsoft Outlook 365** connection on the `Send Email` activity.
+### Outlook Email Configuration
+- **Active Delivery (Outlook Desktop):** Both `Mail_SendReportEmail.xaml` (Performer) and `Mail_SendAlertEmail.xaml` (Dispatcher) are pre-configured to send via the local Microsoft Outlook desktop app using `OutlookAccount = "Alejandro.Lupian@accelirate.com"` (`SendOutlookMail` with High importance on partial-run alerts).
+- **Optional Integration Service Migration (Microsoft Outlook 365):** `UiPath.MicrosoftOffice365.Activities [2.8.23]` is already installed in `project.json` so the process can be switched to Cloud Integration Service (`Send Email`) anytime without dependency changes.
 
 ---
 
