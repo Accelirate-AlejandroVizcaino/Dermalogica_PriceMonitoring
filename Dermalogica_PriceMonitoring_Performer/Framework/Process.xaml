@@ -68,6 +68,7 @@
         <x:Boolean x:Key="IsExpanded">True</x:Boolean>
       </scg:Dictionary>
     </sap:WorkflowViewStateService.ViewState>
+    <ui:LogMessage DisplayName="Log Start Process Transaction" sap2010:WorkflowViewState.IdRef="LogMessage_PROCP_Start" Level="Trace" Message="[String.Format(&quot;[{0}] Starting price extraction transaction (Reference='{1}').&quot;, If(in_Config.ContainsKey(&quot;logKey&quot;), in_Config(&quot;logKey&quot;).ToString, &quot;N/A&quot;), If(in_TransactionItem IsNot Nothing AndAlso in_TransactionItem.Reference IsNot Nothing, in_TransactionItem.Reference, &quot;N/A&quot;))]" />
     <If Condition="[in_TransactionItem Is Nothing OrElse in_TransactionItem.SpecificContent Is Nothing]" DisplayName="Validate QueueItem Payload Exists" sap2010:WorkflowViewState.IdRef="If_PROCP_0">
       <If.Then>
         <Throw DisplayName="Throw Empty QueueItem BRE" Exception="[New UiPath.Core.BusinessRuleException(&quot;QueueItem or SpecificContent is null.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_PROCP_0" />

@@ -145,7 +145,7 @@
                                             <ActivityAction.Argument>
                                               <DelegateInArgument x:TypeArguments="s:Exception" Name="fileEx" />
                                             </ActivityAction.Argument>
-                                            <Sequence DisplayName="Ignore Locked Cache File" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_IgnoreFile" />
+                                            <ui:LogMessage DisplayName="Log Locked Cache File Skipped" sap2010:WorkflowViewState.IdRef="LogMessage_BCCC_LockFile" Level="Trace" Message="[&quot;Skipped locked Chrome cache file '&quot; + filePath + &quot;': &quot; + fileEx.Message]" />
                                           </ActivityAction>
                                         </Catch>
                                       </TryCatch.Catches>
