@@ -117,7 +117,14 @@
               <ui:RetryScope DisplayName="Retry Send Report Email" sap2010:WorkflowViewState.IdRef="RetryScope_MSRE_1" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
                 <ui:RetryScope.ActivityBody>
                   <ActivityAction>
-                    <um:SendOutlookMail Bcc="{x:Null}" Cc="{x:Null}" ContinueOnError="{x:Null}" MailMessage="{x:Null}" ReplyTo="{x:Null}" TimeoutMS="{x:Null}" Account="[If(String.IsNullOrWhiteSpace(outlookAccount), Nothing, outlookAccount)]" AttachmentsCollection="[attachments]" Body="[htmlBody]" DisplayName="Send Dermalogica Pricing Report Email" sap2010:WorkflowViewState.IdRef="SendOutlookMail_MSRE_1" Importance="[If(isPartial, UiPath.Mail.Outlook.Activities.MailImportance.High, UiPath.Mail.Outlook.Activities.MailImportance.Normal)]" IsBodyHtml="True" IsDraft="False" Sensitivity="Normal" Subject="[fullSubject]" To="[recipients]" />
+                    <If Condition="[isPartial]" DisplayName="Send Email with Appropriate Importance" sap2010:WorkflowViewState.IdRef="If_MSRE_Importance">
+                      <If.Then>
+                        <um:SendOutlookMail Bcc="{x:Null}" Cc="{x:Null}" ContinueOnError="{x:Null}" MailMessage="{x:Null}" ReplyTo="{x:Null}" TimeoutMS="{x:Null}" Account="[If(String.IsNullOrWhiteSpace(outlookAccount), Nothing, outlookAccount)]" AttachmentsCollection="[attachments]" Body="[htmlBody]" DisplayName="Send Partial Alert Pricing Report Email (High)" sap2010:WorkflowViewState.IdRef="SendOutlookMail_MSRE_High" Importance="High" IsBodyHtml="True" IsDraft="False" Sensitivity="Normal" Subject="[fullSubject]" To="[recipients]" />
+                      </If.Then>
+                      <If.Else>
+                        <um:SendOutlookMail Bcc="{x:Null}" Cc="{x:Null}" ContinueOnError="{x:Null}" MailMessage="{x:Null}" ReplyTo="{x:Null}" TimeoutMS="{x:Null}" Account="[If(String.IsNullOrWhiteSpace(outlookAccount), Nothing, outlookAccount)]" AttachmentsCollection="[attachments]" Body="[htmlBody]" DisplayName="Send Dermalogica Pricing Report Email (Normal)" sap2010:WorkflowViewState.IdRef="SendOutlookMail_MSRE_Normal" Importance="Normal" IsBodyHtml="True" IsDraft="False" Sensitivity="Normal" Subject="[fullSubject]" To="[recipients]" />
+                      </If.Else>
+                    </If>
                   </ActivityAction>
                 </ui:RetryScope.ActivityBody>
                 <ui:RetryScope.Condition>
