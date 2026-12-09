@@ -59,6 +59,8 @@
       <Variable x:TypeArguments="sd:DataTable" Name="dt_Ledger" />
       <Variable x:TypeArguments="x:String" Name="outputFolder" />
       <Variable x:TypeArguments="x:String" Name="runId" />
+      <Variable x:TypeArguments="x:String" Name="dailySheetName" />
+      <Variable x:TypeArguments="x:String" Name="fileNameTemplate" />
       <Variable x:TypeArguments="scg:List(x:String)" Name="orderedSkus" />
       <Variable x:TypeArguments="scg:List(x:String)" Name="siteCodes" />
       <Variable x:TypeArguments="scg:Dictionary(x:String, x:String)" Name="siteHeaderMap" />
@@ -91,9 +93,17 @@
         <Assign.To><OutArgument x:TypeArguments="x:String">[runId]</OutArgument></Assign.To>
         <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("RunId"), in_Config("RunId").ToString.Trim, DateTime.Now.ToString("yyyyMMdd_HHmmss"))]</InArgument></Assign.Value>
       </Assign>
+      <Assign DisplayName="Resolve DailyReportSheetName from Config" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Sheet">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[dailySheetName]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("DailyReportSheetName"), in_Config("DailyReportSheetName").ToString.Trim, "Pricing Report")]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Resolve DailyReportFileNameTemplate from Config" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Tpl">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[fileNameTemplate]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("DailyReportFileNameTemplate"), in_Config("DailyReportFileNameTemplate").ToString.Trim, "RPA_InternetPriceMonitoring_Report_{0}.xlsx")]</InArgument></Assign.Value>
+      </Assign>
       <Assign DisplayName="Build Timestamped Daily Report Path" sap2010:WorkflowViewState.IdRef="Assign_EGDR_4">
         <Assign.To><OutArgument x:TypeArguments="x:String">[out_DailyReportPath]</OutArgument></Assign.To>
-        <Assign.Value><InArgument x:TypeArguments="x:String">[Path.Combine(outputFolder, String.Format("RPA_InternetPriceMonitoring_Report_{0}.xlsx", runId))]</InArgument></Assign.Value>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[Path.Combine(outputFolder, String.Format(fileNameTemplate, runId))]</InArgument></Assign.Value>
       </Assign>
       <ui:CreateDirectory ContinueOnError="{x:Null}" Output="{x:Null}" DisplayName="Ensure Daily Output Folder Exists" sap2010:WorkflowViewState.IdRef="CreateDirectory_EGDR_1" Path="[outputFolder]" />
     </Sequence>
@@ -137,7 +147,7 @@
     <Sequence sap2010:Annotation.AnnotationText="Creates the daily Pricing Report DataTable with base product columns (SKU, Item, Oz, ml) plus one dynamic column per active regional storefront." DisplayName="3. Build Daily Report DataTable Schema" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_Schema">
       <Assign DisplayName="Create Empty DailyReport DataTable" sap2010:WorkflowViewState.IdRef="Assign_EGDR_NewDt">
         <Assign.To><OutArgument x:TypeArguments="sd:DataTable">[dt_DailyReport]</OutArgument></Assign.To>
-        <Assign.Value><InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable("Pricing Report")]</InArgument></Assign.Value>
+        <Assign.Value><InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable(dailySheetName)]</InArgument></Assign.Value>
       </Assign>
       <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SKU" DataTable="[dt_DailyReport]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_1" />
       <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Item" DataTable="[dt_DailyReport]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_2" />
@@ -232,7 +242,7 @@
       </ui:ForEach>
     </Sequence>
     <Sequence sap2010:Annotation.AnnotationText="Writes the daily pricing DataTable to the timestamped Excel workbook using native UiPath Workbook WriteRange." DisplayName="5. Write Daily Pricing Report Workbook" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_Write">
-      <ui:WriteRange AddHeaders="True" DataTable="[dt_DailyReport]" DisplayName="Write Pricing Report Sheet via Workbook WriteRange" sap2010:WorkflowViewState.IdRef="WriteRange_EGDR_1" SheetName="Pricing Report" StartingCell="A1" WorkbookPath="[out_DailyReportPath]" />
+      <ui:WriteRange AddHeaders="True" DataTable="[dt_DailyReport]" DisplayName="Write Pricing Report Sheet via Workbook WriteRange" sap2010:WorkflowViewState.IdRef="WriteRange_EGDR_1" SheetName="[dailySheetName]" StartingCell="A1" WorkbookPath="[out_DailyReportPath]" />
       <ui:LogMessage DisplayName="Log Daily Report Saved" sap2010:WorkflowViewState.IdRef="LogMessage_EGDR_1" Level="Info" Message="[String.Format(&quot;[{0}] Daily timestamped pricing report generated at: '{1}'.&quot;, in_Config(&quot;logKey&quot;).ToString, out_DailyReportPath)]" />
     </Sequence>
   </Sequence>
