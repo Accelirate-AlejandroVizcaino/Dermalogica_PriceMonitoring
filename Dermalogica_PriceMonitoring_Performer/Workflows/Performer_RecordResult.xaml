@@ -209,6 +209,7 @@
           </Sequence>
         </If.Else>
       </If>
+      <ui:LogMessage DisplayName="Log ResultsLedger Upsert" sap2010:WorkflowViewState.IdRef="LogMessage_PRR_1" Level="Trace" Message="[String.Format(&quot;Recorded ledger entry for SKU '{0}' on '{1}' with Status='{2}'.&quot;, If(in_SKU, &quot;&quot;).Trim, If(in_SiteCode, &quot;&quot;).Trim, If(in_Status, &quot;&quot;).Trim)]" />
     </Sequence>
   </Sequence>
 </Activity>
