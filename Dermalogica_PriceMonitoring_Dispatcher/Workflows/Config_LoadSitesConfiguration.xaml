@@ -1,4 +1,4 @@
-<Activity mc:Ignorable="sap sap2010" x:Class="Config_LoadSitesConfiguration" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Activity mc:Ignorable="sap sap2010" x:Class="Config_LoadSitesConfiguration" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:njl="clr-namespace:Newtonsoft.Json.Linq;assembly=Newtonsoft.Json" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <x:Members>
     <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary updated with dt_ActiveSites DataTable containing all enabled regional storefront URLs." Name="io_Config" Type="InOutArgument(scg:Dictionary(x:String, x:Object))" />
   </x:Members>
@@ -56,48 +56,227 @@
       <Variable x:TypeArguments="x:String" Name="rawJson" />
       <Variable x:TypeArguments="x:String" Name="sitesFilePath" />
       <Variable x:TypeArguments="sd:DataTable" Name="dt_Sites" />
+      <Variable x:TypeArguments="njl:JArray" Name="sitesArray" />
+      <Variable x:TypeArguments="scg:HashSet(x:String)" Name="seenCodes" />
+      <Variable x:TypeArguments="njl:JObject" Name="siteObj" />
+      <Variable x:TypeArguments="x:Boolean" Name="isEnabled" />
+      <Variable x:TypeArguments="x:String" Name="siteCode" />
+      <Variable x:TypeArguments="x:String" Name="siteName" />
+      <Variable x:TypeArguments="x:String" Name="currencyGroup" />
+      <Variable x:TypeArguments="x:String" Name="currencyCode" />
+      <Variable x:TypeArguments="x:String" Name="currencySymbol" />
+      <Variable x:TypeArguments="x:String" Name="unitType" />
+      <Variable x:TypeArguments="x:String" Name="baseUrl" />
+      <Variable x:TypeArguments="x:Boolean" Name="addedToSeen" />
     </Sequence.Variables>
-    <Assign DisplayName="Read SitesConfigJson from Config" sap2010:WorkflowViewState.IdRef="Assign_CLSC_1">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:String">[rawJson]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[If(io_Config.ContainsKey("SitesConfigJson") AndAlso io_Config("SitesConfigJson") IsNot Nothing, io_Config("SitesConfigJson").ToString.Trim, String.Empty)]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <If Condition="[String.IsNullOrWhiteSpace(rawJson)]" DisplayName="If Asset Empty Load Local SitesConfig.json" sap2010:WorkflowViewState.IdRef="If_CLSC_1">
-      <If.Then>
-        <Sequence DisplayName="Load Local SitesConfig File" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_2">
-          <Assign DisplayName="Resolve Local SitesConfig Path" sap2010:WorkflowViewState.IdRef="Assign_CLSC_2">
-            <Assign.To>
-              <OutArgument x:TypeArguments="x:String">[sitesFilePath]</OutArgument>
-            </Assign.To>
-            <Assign.Value>
-              <InArgument x:TypeArguments="x:String">[Path.GetFullPath(io_Config("DefaultSitesConfigPath").ToString)]</InArgument>
-            </Assign.Value>
-          </Assign>
-          <ui:ReadTextFile Content="[rawJson]" DisplayName="Read Data\SitesConfig.json" FileName="[sitesFilePath]" sap2010:WorkflowViewState.IdRef="ReadTextFile_CLSC_1" />
-          <ui:LogMessage DisplayName="Log Local SitesConfig Loaded" sap2010:WorkflowViewState.IdRef="LogMessage_CLSC_1" Level="Info" Message="[String.Format(&quot;[{0}] Loaded dynamic sites configuration from local file '{1}'.&quot;, io_Config(&quot;logKey&quot;).ToString, sitesFilePath)]" />
-        </Sequence>
-      </If.Then>
-      <If.Else>
-        <ui:LogMessage DisplayName="Log Asset SitesConfig Loaded" sap2010:WorkflowViewState.IdRef="LogMessage_CLSC_2" Level="Info" Message="[String.Format(&quot;[{0}] Loaded dynamic sites configuration from Orchestrator Asset.&quot;, io_Config(&quot;logKey&quot;).ToString)]" />
-      </If.Else>
-    </If>
-    <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Deserializes and validates the JSON array of target regional Dermalogica storefronts into a strongly structured DataTable." Code="Dim arr As Newtonsoft.Json.Linq.JArray = Newtonsoft.Json.Linq.JArray.Parse(in_RawJson)&#xA;Dim dt As New System.Data.DataTable(&quot;ActiveSites&quot;)&#xA;dt.Columns.Add(&quot;SiteCode&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;SiteName&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;CurrencyGroup&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;CurrencyCode&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;CurrencySymbol&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;UnitType&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;BaseUrl&quot;, GetType(String))&#xA;&#xA;Dim seenCodes As New System.Collections.Generic.HashSet(Of String)(StringComparer.OrdinalIgnoreCase)&#xA;For Each tok As Newtonsoft.Json.Linq.JToken In arr&#xA;    Dim obj As Newtonsoft.Json.Linq.JObject = CType(tok, Newtonsoft.Json.Linq.JObject)&#xA;    Dim isEnabled As Boolean = True&#xA;    If obj(&quot;Enabled&quot;) IsNot Nothing Then&#xA;        Boolean.TryParse(obj(&quot;Enabled&quot;).ToString(), isEnabled)&#xA;    End If&#xA;    If Not isEnabled Then Continue For&#xA;&#xA;    Dim siteCode As String = If(obj(&quot;SiteCode&quot;), &quot;&quot;).ToString().Trim().ToUpperInvariant()&#xA;    Dim siteName As String = If(obj(&quot;SiteName&quot;), &quot;&quot;).ToString().Trim()&#xA;    Dim currencyGroup As String = If(obj(&quot;CurrencyGroup&quot;), &quot;OTHER&quot;).ToString().Trim().ToUpperInvariant()&#xA;    Dim currencyCode As String = If(obj(&quot;CurrencyCode&quot;), &quot;USD&quot;).ToString().Trim().ToUpperInvariant()&#xA;    Dim currencySymbol As String = If(obj(&quot;CurrencySymbol&quot;), &quot;$&quot;).ToString().Trim()&#xA;    Dim unitType As String = If(obj(&quot;UnitType&quot;), &quot;ml&quot;).ToString().Trim()&#xA;    Dim baseUrl As String = If(obj(&quot;BaseUrl&quot;), &quot;&quot;).ToString().Trim().TrimEnd(&quot;/&quot;c)&#xA;&#xA;    If String.IsNullOrWhiteSpace(siteCode) OrElse String.IsNullOrWhiteSpace(siteName) OrElse String.IsNullOrWhiteSpace(baseUrl) Then&#xA;        Throw New System.ArgumentException(&quot;Invalid site entry in SitesConfig: SiteCode, SiteName, and BaseUrl are mandatory.&quot;)&#xA;    End If&#xA;    If Not (baseUrl.StartsWith(&quot;https://&quot;, StringComparison.OrdinalIgnoreCase) OrElse baseUrl.StartsWith(&quot;http://&quot;, StringComparison.OrdinalIgnoreCase)) Then&#xA;        Throw New System.ArgumentException(&quot;Invalid BaseUrl in SitesConfig for &quot; &amp; siteCode &amp; &quot;: &quot; &amp; baseUrl)&#xA;    End If&#xA;    If seenCodes.Contains(siteCode) Then&#xA;        Throw New System.ArgumentException(&quot;Duplicate SiteCode found in SitesConfig: &quot; &amp; siteCode)&#xA;    End If&#xA;    seenCodes.Add(siteCode)&#xA;    dt.Rows.Add(siteCode, siteName, currencyGroup, currencyCode, currencySymbol, unitType, baseUrl)&#xA;Next&#xA;&#xA;If dt.Rows.Count = 0 Then&#xA;    Throw New System.InvalidOperationException(&quot;No enabled websites found in SitesConfig.&quot;)&#xA;End If&#xA;out_dtSites = dt" DisplayName="Parse and Validate Sites JSON" sap2010:WorkflowViewState.IdRef="InvokeCode_CLSC_1">
-      <ui:InvokeCode.Arguments>
-        <InArgument x:TypeArguments="x:String" x:Key="in_RawJson">[rawJson]</InArgument>
-        <OutArgument x:TypeArguments="sd:DataTable" x:Key="out_dtSites">[dt_Sites]</OutArgument>
-      </ui:InvokeCode.Arguments>
-    </ui:InvokeCode>
-    <Assign DisplayName="Store dt_ActiveSites in Config" sap2010:WorkflowViewState.IdRef="Assign_CLSC_3">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:Object">[io_Config("dt_ActiveSites")]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:Object">[dt_Sites]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <ui:LogMessage DisplayName="Log Active Sites Count" sap2010:WorkflowViewState.IdRef="LogMessage_CLSC_3" Level="Info" Message="[String.Format(&quot;[{0}] Validated {1} active Dermalogica regional site(s): {2}.&quot;, io_Config(&quot;logKey&quot;).ToString, dt_Sites.Rows.Count.ToString, String.Join(&quot;, &quot;, dt_Sites.AsEnumerable().Select(Function(r) r(&quot;SiteCode&quot;).ToString &amp; &quot; (&quot; &amp; r(&quot;BaseUrl&quot;).ToString &amp; &quot;)&quot;)))]" />
+    <Sequence sap2010:Annotation.AnnotationText="Checks whether SitesConfigJson was populated from Orchestrator Asset; if blank, falls back to reading local Data\SitesConfig.json." DisplayName="1. Load Raw Sites JSON Source" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_LoadJson">
+      <Assign DisplayName="Read SitesConfigJson from Config" sap2010:WorkflowViewState.IdRef="Assign_CLSC_1">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:String">[rawJson]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:String">[If(io_Config.ContainsKey("SitesConfigJson") AndAlso io_Config("SitesConfigJson") IsNot Nothing, io_Config("SitesConfigJson").ToString.Trim, String.Empty)]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <If Condition="[String.IsNullOrWhiteSpace(rawJson)]" DisplayName="If Orchestrator Asset Is Empty, Read Local SitesConfig.json" sap2010:WorkflowViewState.IdRef="If_CLSC_1">
+        <If.Then>
+          <Sequence DisplayName="Load Local SitesConfig File" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_2">
+            <Assign DisplayName="Resolve Local SitesConfig Path" sap2010:WorkflowViewState.IdRef="Assign_CLSC_2">
+              <Assign.To>
+                <OutArgument x:TypeArguments="x:String">[sitesFilePath]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="x:String">[Path.GetFullPath(io_Config("DefaultSitesConfigPath").ToString)]</InArgument>
+              </Assign.Value>
+            </Assign>
+            <ui:ReadTextFile Content="[rawJson]" DisplayName="Read Data\SitesConfig.json" FileName="[sitesFilePath]" sap2010:WorkflowViewState.IdRef="ReadTextFile_CLSC_1" />
+            <ui:LogMessage DisplayName="Log Local SitesConfig Loaded" sap2010:WorkflowViewState.IdRef="LogMessage_CLSC_1" Level="Info" Message="[String.Format(&quot;[{0}] Loaded dynamic sites configuration from local file '{1}'.&quot;, io_Config(&quot;logKey&quot;).ToString, sitesFilePath)]" />
+          </Sequence>
+        </If.Then>
+        <If.Else>
+          <ui:LogMessage DisplayName="Log Asset SitesConfig Loaded" sap2010:WorkflowViewState.IdRef="LogMessage_CLSC_2" Level="Info" Message="[String.Format(&quot;[{0}] Loaded dynamic sites configuration from Orchestrator Asset.&quot;, io_Config(&quot;logKey&quot;).ToString)]" />
+        </If.Else>
+      </If>
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Creates the ActiveSites DataTable schema with 7 columns and initializes a HashSet to prevent duplicate SiteCodes." DisplayName="2. Initialize Active Sites DataTable Schema" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_Schema">
+      <Assign DisplayName="Create Empty ActiveSites DataTable" sap2010:WorkflowViewState.IdRef="Assign_CLSC_DtInit">
+        <Assign.To>
+          <OutArgument x:TypeArguments="sd:DataTable">[dt_Sites]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable("ActiveSites")]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SiteCode" DataTable="[dt_Sites]" DisplayName="Add SiteCode Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_1" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SiteName" DataTable="[dt_Sites]" DisplayName="Add SiteName Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_2" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="CurrencyGroup" DataTable="[dt_Sites]" DisplayName="Add CurrencyGroup Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_3" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="CurrencyCode" DataTable="[dt_Sites]" DisplayName="Add CurrencyCode Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_4" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="CurrencySymbol" DataTable="[dt_Sites]" DisplayName="Add CurrencySymbol Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_5" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="UnitType" DataTable="[dt_Sites]" DisplayName="Add UnitType Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_6" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="BaseUrl" DataTable="[dt_Sites]" DisplayName="Add BaseUrl Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_7" />
+      <Assign DisplayName="Initialize Duplicate SiteCode Tracker" sap2010:WorkflowViewState.IdRef="Assign_CLSC_Seen">
+        <Assign.To>
+          <OutArgument x:TypeArguments="scg:HashSet(x:String)">[seenCodes]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="scg:HashSet(x:String)">[New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)]</InArgument>
+        </Assign.Value>
+      </Assign>
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Parses the JSON array of regional storefronts, filters enabled sites, validates mandatory fields, URL protocol, and uniqueness, and adds each valid site to dt_Sites." DisplayName="3. Parse and Validate Configured Regional Sites" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_Parse">
+      <Assign DisplayName="Parse Sites JSON Array" sap2010:WorkflowViewState.IdRef="Assign_CLSC_ParseArr">
+        <Assign.To>
+          <OutArgument x:TypeArguments="njl:JArray">[sitesArray]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="njl:JArray">[Newtonsoft.Json.Linq.JArray.Parse(rawJson)]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <ui:ForEach x:TypeArguments="njl:JToken" CurrentIndex="{x:Null}" DisplayName="For Each Configured Site Entry" sap2010:WorkflowViewState.IdRef="ForEach_CLSC_1" Values="[sitesArray]">
+        <ui:ForEach.Body>
+          <ActivityAction x:TypeArguments="njl:JToken">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="njl:JToken" Name="siteToken" />
+            </ActivityAction.Argument>
+            <Sequence DisplayName="Validate and Add Active Site" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_SiteItem">
+              <Assign DisplayName="Cast Token to JObject" sap2010:WorkflowViewState.IdRef="Assign_CLSC_Obj">
+                <Assign.To>
+                  <OutArgument x:TypeArguments="njl:JObject">[siteObj]</OutArgument>
+                </Assign.To>
+                <Assign.Value>
+                  <InArgument x:TypeArguments="njl:JObject">[CType(siteToken, Newtonsoft.Json.Linq.JObject)]</InArgument>
+                </Assign.Value>
+              </Assign>
+              <Assign DisplayName="Check Whether Site Is Enabled" sap2010:WorkflowViewState.IdRef="Assign_CLSC_Enabled">
+                <Assign.To>
+                  <OutArgument x:TypeArguments="x:Boolean">[isEnabled]</OutArgument>
+                </Assign.To>
+                <Assign.Value>
+                  <InArgument x:TypeArguments="x:Boolean">[If(siteObj("Enabled") Is Nothing, True, Convert.ToBoolean(siteObj("Enabled").ToString))]</InArgument>
+                </Assign.Value>
+              </Assign>
+              <If Condition="[isEnabled]" DisplayName="If Site Is Enabled" sap2010:WorkflowViewState.IdRef="If_CLSC_Enabled">
+                <If.Then>
+                  <Sequence DisplayName="Extract, Validate, and Store Site Fields" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_ExtractFields">
+                    <Assign DisplayName="Extract SiteCode" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F1">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[siteCode]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj("SiteCode"), "").ToString.Trim.ToUpperInvariant]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Extract SiteName" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F2">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[siteName]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj("SiteName"), "").ToString.Trim]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Extract CurrencyGroup" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F3">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[currencyGroup]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj("CurrencyGroup"), "OTHER").ToString.Trim.ToUpperInvariant]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Extract CurrencyCode" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F4">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[currencyCode]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj("CurrencyCode"), "USD").ToString.Trim.ToUpperInvariant]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Extract CurrencySymbol" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F5">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[currencySymbol]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj("CurrencySymbol"), "$").ToString.Trim]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Extract UnitType" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F6">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[unitType]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj("UnitType"), "ml").ToString.Trim]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Extract and Normalize BaseUrl" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F7">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[baseUrl]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj("BaseUrl"), "").ToString.Trim.TrimEnd("/"c)]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                    <If Condition="[String.IsNullOrWhiteSpace(siteCode) OrElse String.IsNullOrWhiteSpace(siteName) OrElse String.IsNullOrWhiteSpace(baseUrl)]" DisplayName="Validate Mandatory Site Fields" sap2010:WorkflowViewState.IdRef="If_CLSC_Mand">
+                      <If.Then>
+                        <Throw DisplayName="Throw Invalid Site Entry Exception" Exception="[New System.ArgumentException(&quot;Invalid site entry in SitesConfig: SiteCode, SiteName, and BaseUrl are mandatory.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_CLSC_1" />
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Mandatory Fields Valid" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_MandOk" />
+                      </If.Else>
+                    </If>
+                    <If Condition="[Not (baseUrl.StartsWith(&quot;https://&quot;, StringComparison.OrdinalIgnoreCase) OrElse baseUrl.StartsWith(&quot;http://&quot;, StringComparison.OrdinalIgnoreCase))]" DisplayName="Validate BaseUrl Protocol" sap2010:WorkflowViewState.IdRef="If_CLSC_Proto">
+                      <If.Then>
+                        <Throw DisplayName="Throw Invalid BaseUrl Exception" Exception="[New System.ArgumentException(&quot;Invalid BaseUrl in SitesConfig for &quot; &amp; siteCode &amp; &quot;: &quot; &amp; baseUrl)]" sap2010:WorkflowViewState.IdRef="Throw_CLSC_2" />
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="BaseUrl Protocol Valid" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_ProtoOk" />
+                      </If.Else>
+                    </If>
+                    <If Condition="[seenCodes.Contains(siteCode)]" DisplayName="Check for Duplicate SiteCode" sap2010:WorkflowViewState.IdRef="If_CLSC_Dup">
+                      <If.Then>
+                        <Throw DisplayName="Throw Duplicate SiteCode Exception" Exception="[New System.ArgumentException(&quot;Duplicate SiteCode found in SitesConfig: &quot; &amp; siteCode)]" sap2010:WorkflowViewState.IdRef="Throw_CLSC_3" />
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Record Unique SiteCode" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_AddRow">
+                          <Assign DisplayName="Track SiteCode in HashSet" sap2010:WorkflowViewState.IdRef="Assign_CLSC_AddSeen">
+                            <Assign.To>
+                              <OutArgument x:TypeArguments="x:Boolean">[addedToSeen]</OutArgument>
+                            </Assign.To>
+                            <Assign.Value>
+                              <InArgument x:TypeArguments="x:Boolean">[seenCodes.Add(siteCode)]</InArgument>
+                            </Assign.Value>
+                          </Assign>
+                          <ui:AddDataRow DataRow="{x:Null}" ArrayRow="[New Object() {siteCode, siteName, currencyGroup, currencyCode, currencySymbol, unitType, baseUrl}]" DataTable="[dt_Sites]" DisplayName="Add Valid Site Row to dt_Sites" sap2010:WorkflowViewState.IdRef="AddDataRow_CLSC_1" />
+                        </Sequence>
+                      </If.Else>
+                    </If>
+                  </Sequence>
+                </If.Then>
+                <If.Else>
+                  <Sequence DisplayName="Skip Disabled Site" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_SkipDisabled" />
+                </If.Else>
+              </If>
+            </Sequence>
+          </ActivityAction>
+        </ui:ForEach.Body>
+      </ui:ForEach>
+      <If Condition="[dt_Sites.Rows.Count = 0]" DisplayName="Verify At Least One Enabled Site Exists" sap2010:WorkflowViewState.IdRef="If_CLSC_Empty">
+        <If.Then>
+          <Throw DisplayName="Throw No Active Sites Exception" Exception="[New System.InvalidOperationException(&quot;No enabled websites found in SitesConfig.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_CLSC_4" />
+        </If.Then>
+        <If.Else>
+          <Sequence DisplayName="Active Sites Verified" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_NonEmpty" />
+        </If.Else>
+      </If>
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Stores validated dt_ActiveSites inside io_Config and logs the active regional storefronts." DisplayName="4. Store Active Sites in Config and Log Summary" sap2010:WorkflowViewState.IdRef="Sequence_CLSC_Store">
+      <Assign DisplayName="Store dt_ActiveSites in Config" sap2010:WorkflowViewState.IdRef="Assign_CLSC_3">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Object">[io_Config("dt_ActiveSites")]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Object">[dt_Sites]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <ui:LogMessage DisplayName="Log Active Sites Count" sap2010:WorkflowViewState.IdRef="LogMessage_CLSC_3" Level="Info" Message="[String.Format(&quot;[{0}] Validated {1} active Dermalogica regional site(s): {2}.&quot;, io_Config(&quot;logKey&quot;).ToString, dt_Sites.Rows.Count.ToString, String.Join(&quot;, &quot;, dt_Sites.AsEnumerable().Select(Function(r) r(&quot;SiteCode&quot;).ToString &amp; &quot; (&quot; &amp; r(&quot;BaseUrl&quot;).ToString &amp; &quot;)&quot;)))]" />
+    </Sequence>
   </Sequence>
 </Activity>

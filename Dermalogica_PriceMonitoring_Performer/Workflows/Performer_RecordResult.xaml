@@ -64,28 +64,151 @@
       <AssemblyReference>UiPath.Workflow</AssemblyReference>
     </sco:Collection>
   </TextExpression.ReferencesForImplementation>
-  <Sequence sap2010:Annotation.AnnotationText="Upserts a single Product x Site extraction result into the persistent in_Config(&quot;ResultsLedger&quot;) DataTable so retries overwrite prior failed attempts cleanly." DisplayName="Performer_RecordResult" sap2010:WorkflowViewState.IdRef="Sequence_PRR_1">
-    <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Finds an existing (SKU, SiteCode) row in ResultsLedger and updates it in-place, or appends a new row." Code="Dim dt As System.Data.DataTable = CType(in_Config(&quot;ResultsLedger&quot;), System.Data.DataTable)&#xA;Dim runDate As String = If(in_Config.ContainsKey(&quot;RunDate&quot;), in_Config(&quot;RunDate&quot;).ToString(), DateTime.Now.ToString(&quot;yyyy-MM-dd&quot;))&#xA;Dim runTs As String = DateTime.Now.ToString(&quot;yyyy-MM-dd HH:mm:ss&quot;)&#xA;&#xA;Dim existing As System.Data.DataRow = Nothing&#xA;For Each r As System.Data.DataRow In dt.Rows&#xA;    If String.Equals(r(&quot;SKU&quot;).ToString(), in_SKU, StringComparison.OrdinalIgnoreCase) AndAlso String.Equals(r(&quot;SiteCode&quot;).ToString(), in_SiteCode, StringComparison.OrdinalIgnoreCase) Then&#xA;        existing = r&#xA;        Exit For&#xA;    End If&#xA;Next&#xA;&#xA;If existing Is Nothing Then&#xA;    existing = dt.NewRow()&#xA;    dt.Rows.Add(existing)&#xA;End If&#xA;&#xA;existing(&quot;RunDate&quot;) = runDate&#xA;existing(&quot;RunTimestamp&quot;) = runTs&#xA;existing(&quot;RowIndex&quot;) = in_RowIndex&#xA;existing(&quot;SKU&quot;) = If(in_SKU, &quot;&quot;).Trim()&#xA;existing(&quot;Item&quot;) = If(in_Item, &quot;&quot;).Trim()&#xA;existing(&quot;SizeOz&quot;) = If(in_SizeOz, &quot;&quot;).Trim()&#xA;existing(&quot;SizeMl&quot;) = If(in_SizeMl, &quot;&quot;).Trim()&#xA;existing(&quot;SiteCode&quot;) = If(in_SiteCode, &quot;&quot;).Trim()&#xA;existing(&quot;SiteName&quot;) = If(in_SiteName, &quot;&quot;).Trim()&#xA;existing(&quot;CurrencyGroup&quot;) = If(in_CurrencyGroup, &quot;&quot;).Trim()&#xA;existing(&quot;CurrencyCode&quot;) = If(in_CurrencyCode, &quot;&quot;).Trim()&#xA;existing(&quot;CurrencySymbol&quot;) = If(in_CurrencySymbol, &quot;&quot;).Trim()&#xA;existing(&quot;SiteUrl&quot;) = If(in_SiteUrl, &quot;&quot;).Trim()&#xA;existing(&quot;PriceNumeric&quot;) = in_PriceNumeric&#xA;existing(&quot;HasNumericPrice&quot;) = in_HasNumericPrice&#xA;existing(&quot;FormattedPrice&quot;) = If(in_FormattedPrice, &quot;&quot;).Trim()&#xA;existing(&quot;Status&quot;) = If(in_Status, &quot;&quot;).Trim()&#xA;existing(&quot;ErrorReason&quot;) = If(in_ErrorReason, &quot;&quot;).Trim()&#xA;existing(&quot;MatchedHandle&quot;) = If(in_MatchedHandle, &quot;&quot;).Trim()" DisplayName="Upsert Result into ResultsLedger" sap2010:WorkflowViewState.IdRef="InvokeCode_PRR_1">
-      <ui:InvokeCode.Arguments>
-        <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
-        <InArgument x:TypeArguments="x:Int32" x:Key="in_RowIndex">[in_RowIndex]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_SKU">[in_SKU]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_Item">[in_Item]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_SizeOz">[in_SizeOz]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_SizeMl">[in_SizeMl]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_SiteCode">[in_SiteCode]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_SiteName">[in_SiteName]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencyGroup">[in_CurrencyGroup]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencyCode">[in_CurrencyCode]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_CurrencySymbol">[in_CurrencySymbol]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_SiteUrl">[in_SiteUrl]</InArgument>
-        <InArgument x:TypeArguments="x:Double" x:Key="in_PriceNumeric">[in_PriceNumeric]</InArgument>
-        <InArgument x:TypeArguments="x:Boolean" x:Key="in_HasNumericPrice">[in_HasNumericPrice]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_FormattedPrice">[in_FormattedPrice]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_Status">[in_Status]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_ErrorReason">[in_ErrorReason]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_MatchedHandle">[in_MatchedHandle]</InArgument>
-      </ui:InvokeCode.Arguments>
-    </ui:InvokeCode>
+  <Sequence sap2010:Annotation.AnnotationText="Upserts a single Product x Site extraction result into the persistent in_Config(&quot;ResultsLedger&quot;) DataTable using native UiPath activities so successful retries overwrite prior failed attempts cleanly." DisplayName="Performer_RecordResult" sap2010:WorkflowViewState.IdRef="Sequence_PRR_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="sd:DataTable" Name="dt_Ledger" />
+      <Variable x:TypeArguments="x:String" Name="runDate" />
+      <Variable x:TypeArguments="x:String" Name="runTs" />
+      <Variable x:TypeArguments="sd:DataRow" Name="existingRow" />
+    </Sequence.Variables>
+    <Sequence sap2010:Annotation.AnnotationText="Retrieves the shared ResultsLedger DataTable from Config and resolves the current RunDate and timestamp." DisplayName="1. Prepare Ledger Reference and Timestamp" sap2010:WorkflowViewState.IdRef="Sequence_PRR_Prep">
+      <Assign DisplayName="Get ResultsLedger DataTable" sap2010:WorkflowViewState.IdRef="Assign_PRR_1">
+        <Assign.To>
+          <OutArgument x:TypeArguments="sd:DataTable">[dt_Ledger]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="sd:DataTable">[CType(in_Config("ResultsLedger"), System.Data.DataTable)]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Resolve RunDate" sap2010:WorkflowViewState.IdRef="Assign_PRR_2">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:String">[runDate]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("RunDate"), in_Config("RunDate").ToString, DateTime.Now.ToString("yyyy-MM-dd"))]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Capture Current Timestamp" sap2010:WorkflowViewState.IdRef="Assign_PRR_3">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:String">[runTs]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:String">[DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Initialize Existing Row Lookup" sap2010:WorkflowViewState.IdRef="Assign_PRR_4">
+        <Assign.To>
+          <OutArgument x:TypeArguments="sd:DataRow">[existingRow]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="sd:DataRow">[Nothing]</InArgument>
+        </Assign.Value>
+      </Assign>
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Searches ResultsLedger for an existing row matching the current (SKU, SiteCode) pair so retries update the record instead of creating duplicates." DisplayName="2. Search for Existing SKU x Site Row" sap2010:WorkflowViewState.IdRef="Sequence_PRR_Find">
+      <ui:ForEachRow ColumnNames="{x:Null}" CurrentIndex="{x:Null}" DataTable="[dt_Ledger]" DisplayName="For Each Row in ResultsLedger" sap2010:WorkflowViewState.IdRef="ForEachRow_PRR_1">
+        <ui:ForEachRow.Body>
+          <ActivityAction x:TypeArguments="sd:DataRow">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="sd:DataRow" Name="ledgerRow" />
+            </ActivityAction.Argument>
+            <If Condition="[String.Equals(ledgerRow(&quot;SKU&quot;).ToString, in_SKU, StringComparison.OrdinalIgnoreCase) AndAlso String.Equals(ledgerRow(&quot;SiteCode&quot;).ToString, in_SiteCode, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Matching SKU and SiteCode Found" sap2010:WorkflowViewState.IdRef="If_PRR_Match">
+              <If.Then>
+                <Assign DisplayName="Capture Matching Row Reference" sap2010:WorkflowViewState.IdRef="Assign_PRR_Match">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="sd:DataRow">[existingRow]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="sd:DataRow">[ledgerRow]</InArgument>
+                  </Assign.Value>
+                </Assign>
+              </If.Then>
+              <If.Else>
+                <Sequence DisplayName="Continue Scanning Ledger" sap2010:WorkflowViewState.IdRef="Sequence_PRR_NoMatch" />
+              </If.Else>
+            </If>
+          </ActivityAction>
+        </ui:ForEachRow.Body>
+      </ui:ForEachRow>
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Inserts a new row via AddDataRow when no previous entry exists, or updates all columns in-place when overwriting a retried transaction." DisplayName="3. Insert or Update Outcome in ResultsLedger" sap2010:WorkflowViewState.IdRef="Sequence_PRR_Upsert">
+      <If Condition="[existingRow Is Nothing]" DisplayName="If New Product x Site Result" sap2010:WorkflowViewState.IdRef="If_PRR_Upsert">
+        <If.Then>
+          <ui:AddDataRow DataRow="{x:Null}" ArrayRow="[New Object() {runDate, runTs, in_RowIndex, If(in_SKU, &quot;&quot;).Trim, If(in_Item, &quot;&quot;).Trim, If(in_SizeOz, &quot;&quot;).Trim, If(in_SizeMl, &quot;&quot;).Trim, If(in_SiteCode, &quot;&quot;).Trim, If(in_SiteName, &quot;&quot;).Trim, If(in_CurrencyGroup, &quot;&quot;).Trim, If(in_CurrencyCode, &quot;&quot;).Trim, If(in_CurrencySymbol, &quot;&quot;).Trim, If(in_SiteUrl, &quot;&quot;).Trim, in_PriceNumeric, in_HasNumericPrice, If(in_FormattedPrice, &quot;&quot;).Trim, If(in_Status, &quot;&quot;).Trim, If(in_ErrorReason, &quot;&quot;).Trim, If(in_MatchedHandle, &quot;&quot;).Trim}]" DataTable="[dt_Ledger]" DisplayName="Add New Result Row to ResultsLedger" sap2010:WorkflowViewState.IdRef="AddDataRow_PRR_1" />
+        </If.Then>
+        <If.Else>
+          <Sequence DisplayName="Update Existing Ledger Row In-Place" sap2010:WorkflowViewState.IdRef="Sequence_PRR_Update">
+            <Assign DisplayName="Update RunDate" sap2010:WorkflowViewState.IdRef="Assign_PRR_U1">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("RunDate")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[runDate]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update RunTimestamp" sap2010:WorkflowViewState.IdRef="Assign_PRR_U2">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("RunTimestamp")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[runTs]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update RowIndex" sap2010:WorkflowViewState.IdRef="Assign_PRR_U3">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("RowIndex")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[in_RowIndex]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update Product Fields (SKU, Item, Oz, ml)" sap2010:WorkflowViewState.IdRef="Assign_PRR_U4">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("Item")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_Item, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update SizeOz" sap2010:WorkflowViewState.IdRef="Assign_PRR_U5">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("SizeOz")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_SizeOz, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update SizeMl" sap2010:WorkflowViewState.IdRef="Assign_PRR_U6">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("SizeMl")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_SizeMl, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update Site Metadata" sap2010:WorkflowViewState.IdRef="Assign_PRR_U7">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("SiteName")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_SiteName, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update CurrencyGroup" sap2010:WorkflowViewState.IdRef="Assign_PRR_U8">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("CurrencyGroup")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_CurrencyGroup, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update CurrencyCode" sap2010:WorkflowViewState.IdRef="Assign_PRR_U9">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("CurrencyCode")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_CurrencyCode, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update CurrencySymbol" sap2010:WorkflowViewState.IdRef="Assign_PRR_U10">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("CurrencySymbol")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_CurrencySymbol, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update SiteUrl" sap2010:WorkflowViewState.IdRef="Assign_PRR_U11">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("SiteUrl")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_SiteUrl, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update PriceNumeric" sap2010:WorkflowViewState.IdRef="Assign_PRR_U12">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("PriceNumeric")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[in_PriceNumeric]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update HasNumericPrice" sap2010:WorkflowViewState.IdRef="Assign_PRR_U13">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("HasNumericPrice")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[in_HasNumericPrice]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update FormattedPrice" sap2010:WorkflowViewState.IdRef="Assign_PRR_U14">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("FormattedPrice")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_FormattedPrice, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update Status" sap2010:WorkflowViewState.IdRef="Assign_PRR_U15">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("Status")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_Status, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update ErrorReason" sap2010:WorkflowViewState.IdRef="Assign_PRR_U16">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("ErrorReason")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_ErrorReason, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+            <Assign DisplayName="Update MatchedHandle" sap2010:WorkflowViewState.IdRef="Assign_PRR_U17">
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("MatchedHandle")]</OutArgument></Assign.To>
+              <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_MatchedHandle, "").Trim]</InArgument></Assign.Value>
+            </Assign>
+          </Sequence>
+        </If.Else>
+      </If>
+    </Sequence>
   </Sequence>
 </Activity>

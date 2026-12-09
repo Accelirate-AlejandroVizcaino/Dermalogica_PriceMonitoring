@@ -42,36 +42,146 @@
       <AssemblyReference>UiPath.Workflow</AssemblyReference>
     </sco:Collection>
   </TextExpression.ReferencesForImplementation>
-  <Sequence sap2010:Annotation.AnnotationText="Satisfies the business requirement to clear Google Chrome browser cache (All Time) prior to price extraction. Safely closes Chrome and removes Cache, Code Cache, and GPUCache files from the default Chrome profile without brittle Shadow-DOM UI selectors." DisplayName="Browser_ClearChromeCache" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_1">
+  <Sequence sap2010:Annotation.AnnotationText="Clears Google Chrome browser cache (All Time) prior to price extraction using native UiPath activities. Safely closes Chrome, iterates through Default profile cache folders (Cache, Code Cache, GPUCache), and removes cached files while ignoring any locked entries." DisplayName="Browser_ClearChromeCache" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_1">
     <Sequence.Variables>
       <Variable x:TypeArguments="x:Int32" Name="filesCleared" />
+      <Variable x:TypeArguments="x:String" Name="defaultProfilePath" />
+      <Variable x:TypeArguments="s:String[]" Name="cacheDirectories" />
+      <Variable x:TypeArguments="x:Boolean" Name="dirExists" />
+      <Variable x:TypeArguments="s:String[]" Name="cachedFiles" />
     </Sequence.Variables>
     <If Condition="[Not in_Config.ContainsKey(&quot;ClearChromeCacheOnInit&quot;) OrElse Convert.ToBoolean(in_Config(&quot;ClearChromeCacheOnInit&quot;))]" DisplayName="If ClearChromeCacheOnInit Enabled" sap2010:WorkflowViewState.IdRef="If_BCCC_1">
       <If.Then>
         <Sequence DisplayName="Close Chrome and Clear Cache Directories" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_2">
-          <TryCatch DisplayName="Try Kill Chrome" sap2010:WorkflowViewState.IdRef="TryCatch_BCCC_1">
-            <TryCatch.Try>
-              <ui:KillProcess AppliesTo="{x:Null}" Process="{x:Null}" ContinueOnError="True" DisplayName="Kill Chrome Process" sap2010:WorkflowViewState.IdRef="KillProcess_BCCC_1" ProcessName="chrome" />
-            </TryCatch.Try>
-            <TryCatch.Catches>
-              <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_BCCC_1">
-                <ActivityAction x:TypeArguments="s:Exception">
+          <Sequence sap2010:Annotation.AnnotationText="Terminates any open Google Chrome instances so cached files are unlocked before deletion." DisplayName="1. Close Running Chrome Processes" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_Kill">
+            <TryCatch DisplayName="Try Kill Chrome" sap2010:WorkflowViewState.IdRef="TryCatch_BCCC_1">
+              <TryCatch.Try>
+                <ui:KillProcess AppliesTo="{x:Null}" Process="{x:Null}" ContinueOnError="True" DisplayName="Kill Chrome Process" sap2010:WorkflowViewState.IdRef="KillProcess_BCCC_1" ProcessName="chrome" />
+              </TryCatch.Try>
+              <TryCatch.Catches>
+                <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_BCCC_1">
+                  <ActivityAction x:TypeArguments="s:Exception">
+                    <ActivityAction.Argument>
+                      <DelegateInArgument x:TypeArguments="s:Exception" Name="ex" />
+                    </ActivityAction.Argument>
+                    <ui:LogMessage DisplayName="Log Chrome Kill Trace" sap2010:WorkflowViewState.IdRef="LogMessage_BCCC_1" Level="Trace" Message="[&quot;Chrome kill note: &quot; + ex.Message]" />
+                  </ActivityAction>
+                </Catch>
+              </TryCatch.Catches>
+              <TryCatch.Finally>
+                <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_3" />
+              </TryCatch.Finally>
+            </TryCatch>
+          </Sequence>
+          <Sequence sap2010:Annotation.AnnotationText="Builds the list of Google Chrome Default profile cache folders (Cache, Code Cache, GPUCache) and deletes every cached file inside them." DisplayName="2. Enumerate and Delete Chrome Cache Files" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_Delete">
+            <Assign DisplayName="Initialize Cleared Files Counter" sap2010:WorkflowViewState.IdRef="Assign_BCCC_1">
+              <Assign.To>
+                <OutArgument x:TypeArguments="x:Int32">[filesCleared]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="x:Int32">0</InArgument>
+              </Assign.Value>
+            </Assign>
+            <Assign DisplayName="Resolve Chrome Default Profile Path" sap2010:WorkflowViewState.IdRef="Assign_BCCC_2">
+              <Assign.To>
+                <OutArgument x:TypeArguments="x:String">[defaultProfilePath]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="x:String">[Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google", "Chrome", "User Data", "Default")]</InArgument>
+              </Assign.Value>
+            </Assign>
+            <Assign DisplayName="Define Target Chrome Cache Folders" sap2010:WorkflowViewState.IdRef="Assign_BCCC_3">
+              <Assign.To>
+                <OutArgument x:TypeArguments="s:String[]">[cacheDirectories]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="s:String[]">[New String() {Path.Combine(defaultProfilePath, "Cache"), Path.Combine(defaultProfilePath, "Code Cache"), Path.Combine(defaultProfilePath, "GPUCache")}]</InArgument>
+              </Assign.Value>
+            </Assign>
+            <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="For Each Chrome Cache Folder" sap2010:WorkflowViewState.IdRef="ForEach_BCCC_Dir" Values="[cacheDirectories]">
+              <ui:ForEach.Body>
+                <ActivityAction x:TypeArguments="x:String">
                   <ActivityAction.Argument>
-                    <DelegateInArgument x:TypeArguments="s:Exception" Name="ex" />
+                    <DelegateInArgument x:TypeArguments="x:String" Name="dirPath" />
                   </ActivityAction.Argument>
-                  <ui:LogMessage DisplayName="Log Chrome Kill Trace" sap2010:WorkflowViewState.IdRef="LogMessage_BCCC_1" Level="Trace" Message="[&quot;Chrome kill note: &quot; + ex.Message]" />
+                  <Sequence DisplayName="Clear Single Cache Directory" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_SingleDir">
+                    <ui:PathExists Resource="{x:Null}" DisplayName="Check Cache Directory Exists" Exists="[dirExists]" sap2010:WorkflowViewState.IdRef="PathExists_BCCC_1" Path="[dirPath]" PathType="Folder" />
+                    <If Condition="[dirExists]" DisplayName="If Cache Directory Exists" sap2010:WorkflowViewState.IdRef="If_BCCC_DirExists">
+                      <If.Then>
+                        <TryCatch DisplayName="Try Enumerate and Delete Files in Cache Folder" sap2010:WorkflowViewState.IdRef="TryCatch_BCCC_Dir">
+                          <TryCatch.Try>
+                            <Sequence DisplayName="Delete All Files in Directory" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_Enum">
+                              <Assign DisplayName="Get Cached Files List" sap2010:WorkflowViewState.IdRef="Assign_BCCC_Files">
+                                <Assign.To>
+                                  <OutArgument x:TypeArguments="s:String[]">[cachedFiles]</OutArgument>
+                                </Assign.To>
+                                <Assign.Value>
+                                  <InArgument x:TypeArguments="s:String[]">[Directory.GetFiles(dirPath, "*", SearchOption.AllDirectories)]</InArgument>
+                                </Assign.Value>
+                              </Assign>
+                              <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="For Each Cached File" sap2010:WorkflowViewState.IdRef="ForEach_BCCC_File" Values="[cachedFiles]">
+                                <ui:ForEach.Body>
+                                  <ActivityAction x:TypeArguments="x:String">
+                                    <ActivityAction.Argument>
+                                      <DelegateInArgument x:TypeArguments="x:String" Name="filePath" />
+                                    </ActivityAction.Argument>
+                                    <TryCatch DisplayName="Try Delete Single Cache File" sap2010:WorkflowViewState.IdRef="TryCatch_BCCC_File">
+                                      <TryCatch.Try>
+                                        <Sequence DisplayName="Delete File and Increment Counter" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_DelOne">
+                                          <ui:Delete ContinueOnError="False" ResourceFile="{x:Null}" DisplayName="Delete Cached File" sap2010:WorkflowViewState.IdRef="Delete_BCCC_1" Path="[filePath]" />
+                                          <Assign DisplayName="Increment Cleared Files Counter" sap2010:WorkflowViewState.IdRef="Assign_BCCC_Inc">
+                                            <Assign.To>
+                                              <OutArgument x:TypeArguments="x:Int32">[filesCleared]</OutArgument>
+                                            </Assign.To>
+                                            <Assign.Value>
+                                              <InArgument x:TypeArguments="x:Int32">[filesCleared + 1]</InArgument>
+                                            </Assign.Value>
+                                          </Assign>
+                                        </Sequence>
+                                      </TryCatch.Try>
+                                      <TryCatch.Catches>
+                                        <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_BCCC_File">
+                                          <ActivityAction x:TypeArguments="s:Exception">
+                                            <ActivityAction.Argument>
+                                              <DelegateInArgument x:TypeArguments="s:Exception" Name="fileEx" />
+                                            </ActivityAction.Argument>
+                                            <Sequence DisplayName="Ignore Locked Cache File" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_IgnoreFile" />
+                                          </ActivityAction>
+                                        </Catch>
+                                      </TryCatch.Catches>
+                                      <TryCatch.Finally>
+                                        <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_FileFin" />
+                                      </TryCatch.Finally>
+                                    </TryCatch>
+                                  </ActivityAction>
+                                </ui:ForEach.Body>
+                              </ui:ForEach>
+                            </Sequence>
+                          </TryCatch.Try>
+                          <TryCatch.Catches>
+                            <Catch x:TypeArguments="s:Exception" sap2010:WorkflowViewState.IdRef="Catch_BCCC_Dir">
+                              <ActivityAction x:TypeArguments="s:Exception">
+                                <ActivityAction.Argument>
+                                  <DelegateInArgument x:TypeArguments="s:Exception" Name="dirEx" />
+                                </ActivityAction.Argument>
+                                <ui:LogMessage DisplayName="Log Cache Folder Warning" sap2010:WorkflowViewState.IdRef="LogMessage_BCCC_DirWarn" Level="Trace" Message="[&quot;Skipped cache directory '&quot; + dirPath + &quot;': &quot; + dirEx.Message]" />
+                              </ActivityAction>
+                            </Catch>
+                          </TryCatch.Catches>
+                          <TryCatch.Finally>
+                            <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_DirFin" />
+                          </TryCatch.Finally>
+                        </TryCatch>
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Cache Directory Not Found" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_NoDir" />
+                      </If.Else>
+                    </If>
+                  </Sequence>
                 </ActivityAction>
-              </Catch>
-            </TryCatch.Catches>
-            <TryCatch.Finally>
-              <Sequence DisplayName="Finally" sap2010:WorkflowViewState.IdRef="Sequence_BCCC_3" />
-            </TryCatch.Finally>
-          </TryCatch>
-          <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Removes cached files from Google Chrome User Data\Default cache directories (Cache, Cache_Data, Code Cache, GPUCache) safely ignoring any locked files." Code="Dim localApp As String = System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData)&#xA;Dim defaultProfile As String = System.IO.Path.Combine(localApp, &quot;Google&quot;, &quot;Chrome&quot;, &quot;User Data&quot;, &quot;Default&quot;)&#xA;Dim targets As String() = {&#xA;    System.IO.Path.Combine(defaultProfile, &quot;Cache&quot;),&#xA;    System.IO.Path.Combine(defaultProfile, &quot;Code Cache&quot;),&#xA;    System.IO.Path.Combine(defaultProfile, &quot;GPUCache&quot;)&#xA;}&#xA;Dim count As Integer = 0&#xA;For Each dirPath As String In targets&#xA;    If Not System.IO.Directory.Exists(dirPath) Then Continue For&#xA;    Try&#xA;        For Each f As String In System.IO.Directory.GetFiles(dirPath, &quot;*&quot;, System.IO.SearchOption.AllDirectories)&#xA;            Try&#xA;                System.IO.File.Delete(f)&#xA;                count += 1&#xA;            Catch&#xA;                ' Ignore locked cache entries&#xA;            End Try&#xA;        Next&#xA;    Catch&#xA;        ' Ignore directory access restrictions&#xA;    End Try&#xA;Next&#xA;out_FilesCleared = count" DisplayName="Delete Chrome Cache Files" sap2010:WorkflowViewState.IdRef="InvokeCode_BCCC_1">
-            <ui:InvokeCode.Arguments>
-              <OutArgument x:TypeArguments="x:Int32" x:Key="out_FilesCleared">[filesCleared]</OutArgument>
-            </ui:InvokeCode.Arguments>
-          </ui:InvokeCode>
+              </ui:ForEach.Body>
+            </ui:ForEach>
+          </Sequence>
           <ui:LogMessage DisplayName="Log Chrome Cache Cleared" sap2010:WorkflowViewState.IdRef="LogMessage_BCCC_2" Level="Info" Message="[String.Format(&quot;[{0}] Cleared Google Chrome cache (All Time). Removed {1} cached file(s).&quot;, in_Config(&quot;logKey&quot;).ToString, filesCleared.ToString)]" />
         </Sequence>
       </If.Then>
