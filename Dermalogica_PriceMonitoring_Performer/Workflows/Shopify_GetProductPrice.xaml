@@ -1,4 +1,4 @@
-<Activity mc:Ignorable="sap sap2010" x:Class="Shopify_GetProductPrice" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Activity mc:Ignorable="sap sap2010" x:Class="Shopify_GetProductPrice" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:njl="clr-namespace:Newtonsoft.Json.Linq;assembly=Newtonsoft.Json" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:snh="clr-namespace:System.Net.Http;assembly=System.Net.Http" xmlns:str="clr-namespace:System.Text.RegularExpressions;assembly=System.Text.RegularExpressions" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <x:Members>
     <x:Property sap2010:Annotation.AnnotationText="Product SKU code from input report (e.g., 111051)." Name="in_SKU" Type="InArgument(x:String)" />
     <x:Property sap2010:Annotation.AnnotationText="Product Item name (e.g., PreCleanse)." Name="in_Item" Type="InArgument(x:String)" />
@@ -38,7 +38,6 @@
       <x:String>System.Net</x:String>
       <x:String>System.Net.Http</x:String>
       <x:String>System.Text.RegularExpressions</x:String>
-      <x:String>System.Threading</x:String>
       <x:String>UiPath.Core</x:String>
       <x:String>UiPath.Core.Activities</x:String>
     </sco:Collection>
@@ -58,65 +57,774 @@
       <AssemblyReference>System.Private.CoreLib</AssemblyReference>
       <AssemblyReference>System.Private.Uri</AssemblyReference>
       <AssemblyReference>System.Text.RegularExpressions</AssemblyReference>
-      <AssemblyReference>System.Threading</AssemblyReference>
       <AssemblyReference>System.Xaml</AssemblyReference>
       <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
       <AssemblyReference>UiPath.System.Activities</AssemblyReference>
       <AssemblyReference>UiPath.Workflow</AssemblyReference>
     </sco:Collection>
   </TextExpression.ReferencesForImplementation>
-  <Sequence sap2010:Annotation.AnnotationText="Loads each Shopify regional storefront catalog ONCE per execution via /products.json?limit=250&amp;page=N (cached in in_Config to eliminate HTTP 429 rate limits and cut 700+ requests down to ~4-8 total). Matches exact SKU (including regional prefixes like FR-111051) across the entire catalog, falls back to title + normalized size (Oz/ml/g), resolves regular price (compare_at_price &gt; price), checks stock availability (Out of Stock), and validates price integrity (Invalid Price)." DisplayName="Shopify_GetProductPrice" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_1">
+  <Sequence sap2010:Annotation.AnnotationText="Extracts regular retail price and stock availability for a Product x Site transaction using native UiPath activities. Caches each regional Shopify storefront catalog ONCE per execution via /products.json?limit=250&amp;page=N in in_Config, matches exact SKU (including regional prefixes like FR-), falls back to normalized product name + size, resolves regular price (compare_at_price &gt; price), checks stock availability, and validates price bounds." DisplayName="Shopify_GetProductPrice" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_1">
     <Sequence.Variables>
       <Variable x:TypeArguments="x:Int32" Name="maxRetries" />
       <Variable x:TypeArguments="x:TimeSpan" Name="retryInterval" />
       <Variable x:TypeArguments="x:Int32" Name="timeoutSec" />
+      <Variable x:TypeArguments="x:String" Name="baseUrl" />
+      <Variable x:TypeArguments="x:String" Name="cacheKey" />
+      <Variable x:TypeArguments="x:String" Name="targetSku" />
+      <Variable x:TypeArguments="x:String" Name="targetItem" />
+      <Variable x:TypeArguments="x:String" Name="unitType" />
+      <Variable x:TypeArguments="x:String" Name="targetSizeStr" />
+      <Variable x:TypeArguments="x:Double" Name="targetSizeVal" />
+      <Variable x:TypeArguments="x:Boolean" Name="hasTargetSize" />
+      <Variable x:TypeArguments="x:String" Name="normTarget" />
+      <Variable x:TypeArguments="x:String" Name="normSimple" />
+      <Variable x:TypeArguments="scg:List(njl:JObject)" Name="catalog" />
+      <Variable x:TypeArguments="snh:HttpClient" Name="httpClient" />
+      <Variable x:TypeArguments="x:Boolean" Name="headerOk" />
+      <Variable x:TypeArguments="x:Int32" Name="pageNum" />
+      <Variable x:TypeArguments="x:Boolean" Name="hasMorePages" />
+      <Variable x:TypeArguments="x:String" Name="pageUrl" />
+      <Variable x:TypeArguments="x:Int32" Name="attempt" />
+      <Variable x:TypeArguments="x:Boolean" Name="pageFetched" />
+      <Variable x:TypeArguments="snh:HttpResponseMessage" Name="httpResponse" />
+      <Variable x:TypeArguments="x:Int32" Name="statusCode" />
+      <Variable x:TypeArguments="x:String" Name="responseBody" />
+      <Variable x:TypeArguments="njl:JObject" Name="catalogRoot" />
+      <Variable x:TypeArguments="njl:JArray" Name="pageProducts" />
+      <Variable x:TypeArguments="njl:JObject" Name="matchedVariant" />
+      <Variable x:TypeArguments="x:String" Name="matchedHandle" />
+      <Variable x:TypeArguments="x:Boolean" Name="matchedProductByName" />
+      <Variable x:TypeArguments="x:String" Name="fallbackHandle" />
+      <Variable x:TypeArguments="x:String" Name="prodTitle" />
+      <Variable x:TypeArguments="x:String" Name="prodHandle" />
+      <Variable x:TypeArguments="x:String" Name="normProdText" />
+      <Variable x:TypeArguments="x:Boolean" Name="isBundle" />
+      <Variable x:TypeArguments="njl:JArray" Name="variants" />
+      <Variable x:TypeArguments="njl:JObject" Name="variantObj" />
+      <Variable x:TypeArguments="x:String" Name="variantSku" />
+      <Variable x:TypeArguments="x:Boolean" Name="skuMatches" />
+      <Variable x:TypeArguments="scg:List(s:Tuple(x:Int32, x:String, njl:JObject))" Name="nameCandidates" />
+      <Variable x:TypeArguments="x:String" Name="normTitle" />
+      <Variable x:TypeArguments="x:String" Name="normHandle" />
+      <Variable x:TypeArguments="x:Int32" Name="matchScore" />
+      <Variable x:TypeArguments="x:String" Name="variantSizeLabel" />
+      <Variable x:TypeArguments="x:String" Name="sizePattern" />
+      <Variable x:TypeArguments="str:Match" Name="sizeMatch" />
+      <Variable x:TypeArguments="x:Double" Name="sizeTolerance" />
+      <Variable x:TypeArguments="x:Boolean" Name="isAvailable" />
+      <Variable x:TypeArguments="x:Double" Name="priceVal" />
+      <Variable x:TypeArguments="x:Double" Name="compareVal" />
+      <Variable x:TypeArguments="x:Boolean" Name="hasPrice" />
+      <Variable x:TypeArguments="x:Boolean" Name="hasCompare" />
+      <Variable x:TypeArguments="x:Double" Name="regularPrice" />
     </Sequence.Variables>
-    <Assign DisplayName="Assign maxRetries" sap2010:WorkflowViewState.IdRef="Assign_SGPP_1">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:Int32">[maxRetries]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:Int32">[Math.Max(1, Convert.ToInt32(in_Config("MaxRetriesExternalCalls")))]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <Assign DisplayName="Assign retryInterval" sap2010:WorkflowViewState.IdRef="Assign_SGPP_2">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:TimeSpan">[retryInterval]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:TimeSpan">[TimeSpan.FromSeconds(Math.Max(1, Convert.ToInt32(in_Config("RetryIntervalSeconds"))))]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <Assign DisplayName="Assign timeoutSec" sap2010:WorkflowViewState.IdRef="Assign_SGPP_3">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:Int32">[timeoutSec]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:Int32">[If(in_Config.ContainsKey("HttpTimeoutSeconds"), Math.Max(5, Convert.ToInt32(in_Config("HttpTimeoutSeconds"))), 30)]</InArgument>
-      </Assign.Value>
-    </Assign>
+    <Sequence sap2010:Annotation.AnnotationText="Reads retry and timeout settings from Config and normalizes SKU, Item, URL, and target size parameters." DisplayName="1. Initialize Retry Settings and Search Parameters" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Init">
+      <Assign DisplayName="Assign maxRetries" sap2010:WorkflowViewState.IdRef="Assign_SGPP_1">
+        <Assign.To><OutArgument x:TypeArguments="x:Int32">[maxRetries]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Int32">[Math.Max(1, Convert.ToInt32(in_Config("MaxRetriesExternalCalls")))]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Assign retryInterval" sap2010:WorkflowViewState.IdRef="Assign_SGPP_2">
+        <Assign.To><OutArgument x:TypeArguments="x:TimeSpan">[retryInterval]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:TimeSpan">[TimeSpan.FromSeconds(Math.Max(1, Convert.ToInt32(in_Config("RetryIntervalSeconds"))))]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Assign timeoutSec" sap2010:WorkflowViewState.IdRef="Assign_SGPP_3">
+        <Assign.To><OutArgument x:TypeArguments="x:Int32">[timeoutSec]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Int32">[If(in_Config.ContainsKey("HttpTimeoutSeconds"), Math.Max(5, Convert.ToInt32(in_Config("HttpTimeoutSeconds"))), 30)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Normalize Storefront Base URL" sap2010:WorkflowViewState.IdRef="Assign_SGPP_4">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[baseUrl]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[in_SiteUrl.Trim.TrimEnd("/"c)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Build Site Catalog Cache Key" sap2010:WorkflowViewState.IdRef="Assign_SGPP_5">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[cacheKey]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">["CatalogCache_" &amp; baseUrl.ToLowerInvariant]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Normalize Target SKU" sap2010:WorkflowViewState.IdRef="Assign_SGPP_6">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[targetSku]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_SKU, "").Trim]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Normalize Target Item Name" sap2010:WorkflowViewState.IdRef="Assign_SGPP_7">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[targetItem]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_Item, "").Trim]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Resolve Regional Size Unit (Oz or ml)" sap2010:WorkflowViewState.IdRef="Assign_SGPP_8">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[unitType]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_UnitType, "ml").Trim]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Select Target Size String for Unit" sap2010:WorkflowViewState.IdRef="Assign_SGPP_9">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[targetSizeStr]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.Equals(unitType, "Oz", StringComparison.OrdinalIgnoreCase), If(in_SizeOz, "").Trim, If(in_SizeMl, "").Trim)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Check If Target Size Is Numeric" sap2010:WorkflowViewState.IdRef="Assign_SGPP_10">
+        <Assign.To><OutArgument x:TypeArguments="x:Boolean">[hasTargetSize]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Boolean">[System.Text.RegularExpressions.Regex.IsMatch(targetSizeStr, "^\d+(?:[\.,]\d+)?$")]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Parse Target Numeric Size Value" sap2010:WorkflowViewState.IdRef="Assign_SGPP_10B">
+        <Assign.To><OutArgument x:TypeArguments="x:Double">[targetSizeVal]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:Double">[If(hasTargetSize, Convert.ToDouble(targetSizeStr.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture), 0.0)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Normalize Target Name for Text Matching" sap2010:WorkflowViewState.IdRef="Assign_SGPP_11">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[normTarget]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[System.Text.RegularExpressions.Regex.Replace(targetItem.ToLowerInvariant, "[^a-z0-9]+", " ").Trim]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Build Simplified Target Name (Without SPF)" sap2010:WorkflowViewState.IdRef="Assign_SGPP_12">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[normSimple]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(targetItem, "\bSPF\s*\d+\b", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase).ToLowerInvariant, "[^a-z0-9]+", " ").Trim]</InArgument></Assign.Value>
+      </Assign>
+    </Sequence>
     <ui:RetryScope LogRetriedExceptions="{x:Null}" RetriedExceptionsLogLevel="{x:Null}" DisplayName="Retry Shopify Catalog Price Extraction" sap2010:WorkflowViewState.IdRef="RetryScope_SGPP_1" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
       <ui:RetryScope.ActivityBody>
         <ActivityAction>
-          <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Caches full Shopify /products.json catalog per regional storefront in in_Config (zero HTTP 429), performs Pass 1 exact SKU match (including regional prefixes like FR-111051) and Pass 2 normalized title + size match, resolves regular price, checks stock availability, and validates price." Code="Dim baseUrl As String = in_SiteUrl.Trim().TrimEnd(&quot;/&quot;c)&#xA;Dim cacheKey As String = &quot;CatalogCache_&quot; &amp; baseUrl.ToLowerInvariant()&#xA;Dim targetSku As String = If(in_SKU, &quot;&quot;).Trim()&#xA;Dim targetItem As String = If(in_Item, &quot;&quot;).Trim()&#xA;Dim unitType As String = If(in_UnitType, &quot;ml&quot;).Trim()&#xA;Dim targetSizeStr As String = If(String.Equals(unitType, &quot;Oz&quot;, StringComparison.OrdinalIgnoreCase), If(in_SizeOz, &quot;&quot;).Trim(), If(in_SizeMl, &quot;&quot;).Trim())&#xA;Dim targetSizeVal As Double = 0&#xA;Dim hasTargetSize As Boolean = Double.TryParse(targetSizeStr.Replace(&quot;,&quot;, &quot;.&quot;), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, targetSizeVal)&#xA;&#xA;' 1. Load or retrieve cached full storefront catalog (/products.json?limit=250&amp;page=N)&#xA;Dim catalog As System.Collections.Generic.List(Of Newtonsoft.Json.Linq.JObject) = Nothing&#xA;If in_Config.ContainsKey(cacheKey) AndAlso TypeOf in_Config(cacheKey) Is System.Collections.Generic.List(Of Newtonsoft.Json.Linq.JObject) Then&#xA;    catalog = CType(in_Config(cacheKey), System.Collections.Generic.List(Of Newtonsoft.Json.Linq.JObject))&#xA;Else&#xA;    catalog = New System.Collections.Generic.List(Of Newtonsoft.Json.Linq.JObject)()&#xA;    Dim handler As New System.Net.Http.HttpClientHandler()&#xA;    handler.AutomaticDecompression = System.Net.DecompressionMethods.GZip Or System.Net.DecompressionMethods.Deflate Or CType(4, System.Net.DecompressionMethods)&#xA;    handler.AllowAutoRedirect = True&#xA;    Using client As New System.Net.Http.HttpClient(handler)&#xA;        client.Timeout = TimeSpan.FromSeconds(in_TimeoutSec)&#xA;        client.DefaultRequestHeaders.UserAgent.ParseAdd(&quot;Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36&quot;)&#xA;        client.DefaultRequestHeaders.Accept.ParseAdd(&quot;*/*&quot;)&#xA;        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(&quot;en-US,en;q=0.9&quot;)&#xA;&#xA;        For page As Integer = 1 To 10&#xA;            Dim url As String = baseUrl &amp; &quot;/products.json?limit=250&amp;page=&quot; &amp; page.ToString()&#xA;            Dim body As String = Nothing&#xA;            For attempt As Integer = 1 To 3&#xA;                Dim resp = client.GetAsync(url).GetAwaiter().GetResult()&#xA;                Dim statusCode As Integer = CInt(resp.StatusCode)&#xA;                If statusCode = 429 Then&#xA;                    System.Threading.Thread.Sleep(2500 * attempt)&#xA;                    Continue For&#xA;                End If&#xA;                body = resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()&#xA;                If Not resp.IsSuccessStatusCode Then&#xA;                    Throw New System.Net.Http.HttpRequestException(&quot;HTTP &quot; &amp; statusCode.ToString() &amp; &quot; returned by &quot; &amp; url)&#xA;                End If&#xA;                Exit For&#xA;            Next&#xA;            If String.IsNullOrWhiteSpace(body) Then&#xA;                Throw New System.Net.Http.HttpRequestException(&quot;HTTP 429 rate limit persisted for &quot; &amp; url)&#xA;            End If&#xA;            Dim trimmed As String = body.TrimStart()&#xA;            If Not trimmed.StartsWith(&quot;{&quot;) Then&#xA;                Throw New System.InvalidOperationException(&quot;Non-JSON catalog response from &quot; &amp; url &amp; &quot; (site may not be an active Shopify storefront).&quot;)&#xA;            End If&#xA;            Dim root As Newtonsoft.Json.Linq.JObject = Newtonsoft.Json.Linq.JObject.Parse(body)&#xA;            Dim prods = TryCast(root(&quot;products&quot;), Newtonsoft.Json.Linq.JArray)&#xA;            If prods Is Nothing OrElse prods.Count = 0 Then Exit For&#xA;            For Each pTok As Newtonsoft.Json.Linq.JToken In prods&#xA;                If pTok.Type = Newtonsoft.Json.Linq.JTokenType.Object Then&#xA;                    catalog.Add(CType(pTok, Newtonsoft.Json.Linq.JObject))&#xA;                End If&#xA;            Next&#xA;            If prods.Count &lt; 250 Then Exit For&#xA;            System.Threading.Thread.Sleep(600)&#xA;        Next&#xA;    End Using&#xA;    If catalog.Count = 0 Then&#xA;        Throw New System.InvalidOperationException(&quot;Storefront catalog at &quot; &amp; baseUrl &amp; &quot;/products.json returned 0 products.&quot;)&#xA;    End If&#xA;    in_Config(cacheKey) = catalog&#xA;End If&#xA;&#xA;Dim normalizeText As Func(Of String, String) = Function(s As String) As String&#xA;    Return System.Text.RegularExpressions.Regex.Replace(If(s, &quot;&quot;).ToLowerInvariant(), &quot;[^a-z0-9]+&quot;, &quot; &quot;).Trim()&#xA;End Function&#xA;&#xA;Dim isBundleOrKit As Func(Of String, String, Boolean) = Function(t As String, ntTarget As String) As Boolean&#xA;    Dim nt As String = normalizeText(t)&#xA;    Dim badWords As String() = {&quot;duo&quot;, &quot;kit&quot;, &quot;set&quot;, &quot;coffret&quot;, &quot;bundle&quot;, &quot;refill&quot;, &quot;recharge&quot;, &quot;calendrier&quot;, &quot;gift&quot;, &quot;rewards&quot;, &quot;bag&quot;}&#xA;    For Each w In badWords&#xA;        If nt.Contains(w) AndAlso Not ntTarget.Contains(w) Then Return True&#xA;    Next&#xA;    Return False&#xA;End Function&#xA;&#xA;Dim isSkuMatch As Func(Of String, Boolean) = Function(vSku As String) As Boolean&#xA;    If String.IsNullOrWhiteSpace(targetSku) OrElse String.IsNullOrWhiteSpace(vSku) Then Return False&#xA;    Dim s As String = vSku.Trim()&#xA;    If String.Equals(s, targetSku, StringComparison.OrdinalIgnoreCase) Then Return True&#xA;    If s.EndsWith(&quot;-&quot; &amp; targetSku, StringComparison.OrdinalIgnoreCase) Then Return True&#xA;    If s.EndsWith(&quot;_&quot; &amp; targetSku, StringComparison.OrdinalIgnoreCase) Then Return True&#xA;    Return False&#xA;End Function&#xA;&#xA;Dim isSizeMatch As Func(Of String, Boolean) = Function(vTitle As String) As Boolean&#xA;    If Not hasTargetSize OrElse String.IsNullOrWhiteSpace(vTitle) Then Return False&#xA;    Dim pattern As String = If(String.Equals(unitType, &quot;Oz&quot;, StringComparison.OrdinalIgnoreCase), &quot;(\d+(?:[\.,]\d+)?)\s*(?:fl\.?\s*)?oz\b&quot;, &quot;(\d+(?:[\.,]\d+)?)\s*(?:ml|g)\b&quot;)&#xA;    Dim m = System.Text.RegularExpressions.Regex.Match(vTitle, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase)&#xA;    If Not m.Success Then Return False&#xA;    Dim parsed As Double&#xA;    If Not Double.TryParse(m.Groups(1).Value.Replace(&quot;,&quot;, &quot;.&quot;), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, parsed) Then Return False&#xA;    Dim tol As Double = If(String.Equals(unitType, &quot;Oz&quot;, StringComparison.OrdinalIgnoreCase), 0.15, 5.0)&#xA;    Return Math.Abs(parsed - targetSizeVal) &lt;= tol&#xA;End Function&#xA;&#xA;Dim normTarget As String = normalizeText(targetItem)&#xA;Dim normSimple As String = normalizeText(System.Text.RegularExpressions.Regex.Replace(targetItem, &quot;\bSPF\s*\d+\b&quot;, &quot;&quot;, System.Text.RegularExpressions.RegexOptions.IgnoreCase))&#xA;&#xA;Dim matchedVariant As Newtonsoft.Json.Linq.JObject = Nothing&#xA;Dim matchedHandle As String = String.Empty&#xA;Dim matchedProductByName As Boolean = False&#xA;Dim fallbackHandle As String = String.Empty&#xA;&#xA;' Pass 1: Exact SKU match across the entire site catalog (prefer non-bundle products first)&#xA;For passIdx As Integer = 0 To 1&#xA;    For Each pObj In catalog&#xA;        Dim pTitle As String = If(pObj(&quot;title&quot;) IsNot Nothing, pObj(&quot;title&quot;).ToString(), &quot;&quot;)&#xA;        Dim pHandle As String = If(pObj(&quot;handle&quot;) IsNot Nothing, pObj(&quot;handle&quot;).ToString(), &quot;&quot;)&#xA;        Dim isKit As Boolean = isBundleOrKit(pTitle &amp; &quot; &quot; &amp; pHandle, normTarget)&#xA;        If (passIdx = 0 AndAlso isKit) OrElse (passIdx = 1 AndAlso Not isKit) Then Continue For&#xA;        Dim variants = TryCast(pObj(&quot;variants&quot;), Newtonsoft.Json.Linq.JArray)&#xA;        If variants Is Nothing Then Continue For&#xA;        For Each vTok As Newtonsoft.Json.Linq.JToken In variants&#xA;            Dim vObj = CType(vTok, Newtonsoft.Json.Linq.JObject)&#xA;            Dim vSku As String = If(vObj(&quot;sku&quot;) IsNot Nothing, vObj(&quot;sku&quot;).ToString(), &quot;&quot;)&#xA;            If isSkuMatch(vSku) Then&#xA;                matchedVariant = vObj&#xA;                matchedHandle = pHandle&#xA;                Exit For&#xA;            End If&#xA;        Next&#xA;        If matchedVariant IsNot Nothing Then Exit For&#xA;    Next&#xA;    If matchedVariant IsNot Nothing Then Exit For&#xA;Next&#xA;&#xA;' Pass 2: Name + Normalized Size match across non-bundle products in catalog&#xA;If matchedVariant Is Nothing Then&#xA;    Dim nameCandidates As New System.Collections.Generic.List(Of System.Tuple(Of Integer, String, Newtonsoft.Json.Linq.JObject))()&#xA;    For Each pObj In catalog&#xA;        Dim pTitle As String = If(pObj(&quot;title&quot;) IsNot Nothing, pObj(&quot;title&quot;).ToString(), &quot;&quot;)&#xA;        Dim pHandle As String = If(pObj(&quot;handle&quot;) IsNot Nothing, pObj(&quot;handle&quot;).ToString(), &quot;&quot;)&#xA;        If isBundleOrKit(pTitle &amp; &quot; &quot; &amp; pHandle, normTarget) Then Continue For&#xA;        Dim nt As String = normalizeText(pTitle)&#xA;        Dim nh As String = normalizeText(pHandle)&#xA;        ' Guard against PreCleanse matching PreCleanse Balm&#xA;        If Not normTarget.Contains(&quot;balm&quot;) AndAlso (nt.Contains(&quot;balm&quot;) OrElse nh.Contains(&quot;balm&quot;)) Then Continue For&#xA;        If Not normTarget.Contains(&quot;travel&quot;) AndAlso (nt.Contains(&quot;travel size&quot;) OrElse nh.Contains(&quot;travel-size&quot;)) Then Continue For&#xA;&#xA;        Dim score As Integer = 999&#xA;        If String.Equals(nt, normTarget, StringComparison.OrdinalIgnoreCase) Then&#xA;            score = 0&#xA;        ElseIf nt.StartsWith(normTarget &amp; &quot; &quot;) OrElse nt.EndsWith(&quot; &quot; &amp; normTarget) OrElse nh.EndsWith(&quot; &quot; &amp; normTarget) OrElse String.Equals(nh, normTarget, StringComparison.OrdinalIgnoreCase) Then&#xA;            score = 10&#xA;        ElseIf nt.Contains(normTarget) OrElse nh.Contains(normTarget) Then&#xA;            score = 20&#xA;        ElseIf normSimple.Length &gt;= 6 AndAlso (nt.Contains(normSimple) OrElse nh.Contains(normSimple)) Then&#xA;            score = 30&#xA;        End If&#xA;        If score &lt;= 30 Then&#xA;            nameCandidates.Add(System.Tuple.Create(score, pHandle, pObj))&#xA;        End If&#xA;    Next&#xA;&#xA;    Dim ordered = nameCandidates.OrderBy(Function(c) c.Item1).ToList()&#xA;    If ordered.Count &gt; 0 Then&#xA;        matchedProductByName = True&#xA;        fallbackHandle = ordered(0).Item2&#xA;        For Each cand In ordered&#xA;            Dim variants = TryCast(cand.Item3(&quot;variants&quot;), Newtonsoft.Json.Linq.JArray)&#xA;            If variants Is Nothing Then Continue For&#xA;            For Each vTok As Newtonsoft.Json.Linq.JToken In variants&#xA;                Dim vObj = CType(vTok, Newtonsoft.Json.Linq.JObject)&#xA;                Dim vTitle As String = If(vObj(&quot;title&quot;) IsNot Nothing, vObj(&quot;title&quot;).ToString(), &quot;&quot;) &amp; &quot; &quot; &amp; If(vObj(&quot;option1&quot;) IsNot Nothing, vObj(&quot;option1&quot;).ToString(), &quot;&quot;)&#xA;                If isSizeMatch(vTitle) Then&#xA;                    matchedVariant = vObj&#xA;                    matchedHandle = cand.Item2&#xA;                    Exit For&#xA;                End If&#xA;            Next&#xA;            ' Single-variant product with &quot;Default Title&quot; (only 1 size sold)&#xA;            If matchedVariant Is Nothing AndAlso variants.Count = 1 Then&#xA;                Dim singleV = CType(variants(0), Newtonsoft.Json.Linq.JObject)&#xA;                Dim st As String = If(singleV(&quot;title&quot;) IsNot Nothing, singleV(&quot;title&quot;).ToString().Trim(), &quot;&quot;)&#xA;                If String.Equals(st, &quot;Default Title&quot;, StringComparison.OrdinalIgnoreCase) Then&#xA;                    matchedVariant = singleV&#xA;                    matchedHandle = cand.Item2&#xA;                End If&#xA;            End If&#xA;            If matchedVariant IsNot Nothing Then Exit For&#xA;        Next&#xA;    End If&#xA;End If&#xA;&#xA;If matchedVariant Is Nothing Then&#xA;    If matchedProductByName Then&#xA;        out_Status = &quot;Size Not Available&quot;&#xA;        out_ErrorReason = String.Format(&quot;Product '{0}' exists on {1}, but target size {2} {3} (SKU {4}) is not available.&quot;, targetItem, in_SiteName, targetSizeStr, unitType, targetSku)&#xA;    Else&#xA;        out_Status = &quot;Not Found&quot;&#xA;        out_ErrorReason = String.Format(&quot;Product '{0}' (SKU {1}) was not found on {2}.&quot;, targetItem, targetSku, in_SiteName)&#xA;    End If&#xA;    out_PriceNumeric = 0&#xA;    out_FormattedPrice = String.Empty&#xA;    out_MatchedHandle = fallbackHandle&#xA;    Return&#xA;End If&#xA;&#xA;out_MatchedHandle = matchedHandle&#xA;&#xA;' Check stock availability&#xA;Dim isAvailable As Boolean = False&#xA;If matchedVariant(&quot;available&quot;) IsNot Nothing Then&#xA;    Boolean.TryParse(matchedVariant(&quot;available&quot;).ToString(), isAvailable)&#xA;End If&#xA;If Not isAvailable Then&#xA;    out_Status = &quot;Out of Stock&quot;&#xA;    out_PriceNumeric = 0&#xA;    out_FormattedPrice = String.Empty&#xA;    out_ErrorReason = String.Format(&quot;SKU {0} ({1} - {2} {3}) is currently Out of Stock on {4}.&quot;, targetSku, targetItem, targetSizeStr, unitType, in_SiteName)&#xA;    Return&#xA;End If&#xA;&#xA;' Parse decimal price strings from /products.json (e.g. &quot;49.00&quot;) and resolve Regular Price&#xA;Dim priceVal As Double = 0&#xA;Dim compareVal As Double = 0&#xA;Dim hasPrice As Boolean = matchedVariant(&quot;price&quot;) IsNot Nothing AndAlso Double.TryParse(matchedVariant(&quot;price&quot;).ToString().Replace(&quot;,&quot;, &quot;.&quot;), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, priceVal)&#xA;Dim hasCompare As Boolean = matchedVariant(&quot;compare_at_price&quot;) IsNot Nothing AndAlso matchedVariant(&quot;compare_at_price&quot;).Type &lt;&gt; Newtonsoft.Json.Linq.JTokenType.Null AndAlso Double.TryParse(matchedVariant(&quot;compare_at_price&quot;).ToString().Replace(&quot;,&quot;, &quot;.&quot;), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, compareVal)&#xA;&#xA;Dim regularPrice As Double = Math.Round(If(hasCompare AndAlso compareVal &gt; priceVal, compareVal, priceVal), 2)&#xA;&#xA;If Not hasPrice OrElse regularPrice &lt;= 0 OrElse regularPrice &gt; 2000 Then&#xA;    out_Status = &quot;Invalid Price&quot;&#xA;    out_PriceNumeric = 0&#xA;    out_FormattedPrice = String.Empty&#xA;    out_ErrorReason = String.Format(&quot;Extracted regular price ({0}) for SKU {1} ({2}) on {3} is invalid.&quot;, regularPrice.ToString(System.Globalization.CultureInfo.InvariantCulture), targetSku, targetItem, in_SiteName)&#xA;    Return&#xA;End If&#xA;&#xA;out_Status = &quot;Success&quot;&#xA;out_PriceNumeric = regularPrice&#xA;out_FormattedPrice = String.Format(System.Globalization.CultureInfo.InvariantCulture, &quot;{0}{1:0.00}&quot;, in_CurrencySymbol.Trim(), regularPrice)&#xA;out_ErrorReason = String.Empty" DisplayName="Extract Regular Price and Stock Status from Cached Shopify Catalog" sap2010:WorkflowViewState.IdRef="InvokeCode_SGPP_1">
-            <ui:InvokeCode.Arguments>
-              <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
-              <InArgument x:TypeArguments="x:String" x:Key="in_SKU">[in_SKU]</InArgument>
-              <InArgument x:TypeArguments="x:String" x:Key="in_Item">[in_Item]</InArgument>
-              <InArgument x:TypeArguments="x:String" x:Key="in_SizeOz">[in_SizeOz]</InArgument>
-              <InArgument x:TypeArguments="x:String" x:Key="in_SizeMl">[in_SizeMl]</InArgument>
-              <InArgument x:TypeArguments="x:String" x:Key="in_SiteUrl">[in_SiteUrl]</InArgument>
-              <InArgument x:TypeArguments="x:String" x:Key="in_SiteName">[in_SiteName]</InArgument>
-              <InArgument x:TypeArguments="x:String" x:Key="in_UnitType">[in_UnitType]</InArgument>
-              <InArgument x:TypeArguments="x:String" x:Key="in_CurrencySymbol">[in_CurrencySymbol]</InArgument>
-              <InArgument x:TypeArguments="x:Int32" x:Key="in_TimeoutSec">[timeoutSec]</InArgument>
-              <OutArgument x:TypeArguments="x:String" x:Key="out_Status">[out_Status]</OutArgument>
-              <OutArgument x:TypeArguments="x:Double" x:Key="out_PriceNumeric">[out_PriceNumeric]</OutArgument>
-              <OutArgument x:TypeArguments="x:String" x:Key="out_FormattedPrice">[out_FormattedPrice]</OutArgument>
-              <OutArgument x:TypeArguments="x:String" x:Key="out_ErrorReason">[out_ErrorReason]</OutArgument>
-              <OutArgument x:TypeArguments="x:String" x:Key="out_MatchedHandle">[out_MatchedHandle]</OutArgument>
-            </ui:InvokeCode.Arguments>
-          </ui:InvokeCode>
+          <Sequence DisplayName="Execute Cached Catalog Lookup and Price Extraction" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Body">
+            <Sequence sap2010:Annotation.AnnotationText="Reuses the regional storefront catalog cached in in_Config if already fetched, or downloads /products.json?limit=250&amp;page=N once with HTTP 429 backoff delays and caches it." DisplayName="2. Load or Retrieve Cached Storefront Catalog" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Catalog">
+              <If Condition="[in_Config.ContainsKey(cacheKey) AndAlso TypeOf in_Config(cacheKey) Is System.Collections.Generic.List(Of Newtonsoft.Json.Linq.JObject)]" DisplayName="If Storefront Catalog Is Already Cached" sap2010:WorkflowViewState.IdRef="If_SGPP_CacheHit">
+                <If.Then>
+                  <Assign DisplayName="Retrieve Cached Storefront Catalog" sap2010:WorkflowViewState.IdRef="Assign_SGPP_GetCache">
+                    <Assign.To><OutArgument x:TypeArguments="scg:List(njl:JObject)">[catalog]</OutArgument></Assign.To>
+                    <Assign.Value><InArgument x:TypeArguments="scg:List(njl:JObject)">[CType(in_Config(cacheKey), System.Collections.Generic.List(Of Newtonsoft.Json.Linq.JObject))]</InArgument></Assign.Value>
+                  </Assign>
+                </If.Then>
+                <If.Else>
+                  <Sequence DisplayName="Fetch and Cache Storefront Catalog Pages" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_FetchCat">
+                    <Assign DisplayName="Initialize Empty Catalog List" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NewCat">
+                      <Assign.To><OutArgument x:TypeArguments="scg:List(njl:JObject)">[catalog]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="scg:List(njl:JObject)">[New List(Of Newtonsoft.Json.Linq.JObject)()]</InArgument></Assign.Value>
+                    </Assign>
+                    <If Condition="[in_Config.ContainsKey(&quot;SharedHttpClient&quot;) AndAlso TypeOf in_Config(&quot;SharedHttpClient&quot;) Is System.Net.Http.HttpClient]" DisplayName="Reuse or Initialize Shared HttpClient" sap2010:WorkflowViewState.IdRef="If_SGPP_Http">
+                      <If.Then>
+                        <Assign DisplayName="Get Shared HttpClient" sap2010:WorkflowViewState.IdRef="Assign_SGPP_GetHttp">
+                          <Assign.To><OutArgument x:TypeArguments="snh:HttpClient">[httpClient]</OutArgument></Assign.To>
+                          <Assign.Value><InArgument x:TypeArguments="snh:HttpClient">[CType(in_Config("SharedHttpClient"), System.Net.Http.HttpClient)]</InArgument></Assign.Value>
+                        </Assign>
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Create Shared HttpClient with Compression Headers" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NewHttp">
+                          <Assign DisplayName="Create HttpClient with GZip/Deflate/Brotli" sap2010:WorkflowViewState.IdRef="Assign_SGPP_MkHttp">
+                            <Assign.To><OutArgument x:TypeArguments="snh:HttpClient">[httpClient]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="snh:HttpClient">[New System.Net.Http.HttpClient(New System.Net.Http.HttpClientHandler() With {.AutomaticDecompression = System.Net.DecompressionMethods.GZip Or System.Net.DecompressionMethods.Deflate Or CType(4, System.Net.DecompressionMethods), .AllowAutoRedirect = True}) With {.Timeout = TimeSpan.FromSeconds(timeoutSec)}]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Add Browser User-Agent Header" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Hdr1">
+                            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[headerOk]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Add Accept Header" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Hdr2">
+                            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[headerOk]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "*/*")]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Add Accept-Language Header" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Hdr3">
+                            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[headerOk]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9")]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Store Shared HttpClient in Config" sap2010:WorkflowViewState.IdRef="Assign_SGPP_StoreHttp">
+                            <Assign.To><OutArgument x:TypeArguments="x:Object">[in_Config("SharedHttpClient")]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Object">[httpClient]</InArgument></Assign.Value>
+                          </Assign>
+                        </Sequence>
+                      </If.Else>
+                    </If>
+                    <Assign DisplayName="Start Catalog Pagination at Page 1" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Pg1">
+                      <Assign.To><OutArgument x:TypeArguments="x:Int32">[pageNum]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Int32">1</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Initialize Pagination Flag" sap2010:WorkflowViewState.IdRef="Assign_SGPP_More1">
+                      <Assign.To><OutArgument x:TypeArguments="x:Boolean">[hasMorePages]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Boolean">True</InArgument></Assign.Value>
+                    </Assign>
+                    <While DisplayName="Fetch Catalog Pages (Up to 10 Pages)" sap2010:WorkflowViewState.IdRef="While_SGPP_Pages">
+                      <While.Condition>[pageNum &lt;= 10 AndAlso hasMorePages]</While.Condition>
+                      <Sequence DisplayName="Download and Parse Single Catalog Page" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Page">
+                        <Assign DisplayName="Build Products JSON Page URL" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Url">
+                          <Assign.To><OutArgument x:TypeArguments="x:String">[pageUrl]</OutArgument></Assign.To>
+                          <Assign.Value><InArgument x:TypeArguments="x:String">[baseUrl &amp; "/products.json?limit=250&amp;page=" &amp; pageNum.ToString]</InArgument></Assign.Value>
+                        </Assign>
+                        <Assign DisplayName="Reset Rate-Limit Attempt Counter" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Att1">
+                          <Assign.To><OutArgument x:TypeArguments="x:Int32">[attempt]</OutArgument></Assign.To>
+                          <Assign.Value><InArgument x:TypeArguments="x:Int32">1</InArgument></Assign.Value>
+                        </Assign>
+                        <Assign DisplayName="Reset Page Fetched Flag" sap2010:WorkflowViewState.IdRef="Assign_SGPP_PF0">
+                          <Assign.To><OutArgument x:TypeArguments="x:Boolean">[pageFetched]</OutArgument></Assign.To>
+                          <Assign.Value><InArgument x:TypeArguments="x:Boolean">False</InArgument></Assign.Value>
+                        </Assign>
+                        <Assign DisplayName="Clear Response Body" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Body0">
+                          <Assign.To><OutArgument x:TypeArguments="x:String">[responseBody]</OutArgument></Assign.To>
+                          <Assign.Value><InArgument x:TypeArguments="x:String">[String.Empty]</InArgument></Assign.Value>
+                        </Assign>
+                        <While DisplayName="GET Catalog Page with HTTP 429 Backoff" sap2010:WorkflowViewState.IdRef="While_SGPP_429">
+                          <While.Condition>[attempt &lt;= 3 AndAlso Not pageFetched]</While.Condition>
+                          <Sequence DisplayName="Execute HTTP GET Request" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Get">
+                            <Assign DisplayName="Send HTTP GET to Storefront" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Resp">
+                              <Assign.To><OutArgument x:TypeArguments="snh:HttpResponseMessage">[httpResponse]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="snh:HttpResponseMessage">[httpClient.GetAsync(pageUrl).GetAwaiter().GetResult()]</InArgument></Assign.Value>
+                            </Assign>
+                            <Assign DisplayName="Read HTTP Status Code" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Code">
+                              <Assign.To><OutArgument x:TypeArguments="x:Int32">[statusCode]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="x:Int32">[CInt(httpResponse.StatusCode)]</InArgument></Assign.Value>
+                            </Assign>
+                            <If Condition="[statusCode = 429]" DisplayName="If Rate-Limited (HTTP 429)" sap2010:WorkflowViewState.IdRef="If_SGPP_429">
+                              <If.Then>
+                                <Sequence DisplayName="Wait Backoff Delay Before Retrying 429" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Wait429">
+                                  <Delay DisplayName="Delay for HTTP 429 Backoff" Duration="[TimeSpan.FromMilliseconds(2500 * attempt)]" sap2010:WorkflowViewState.IdRef="Delay_SGPP_429" />
+                                  <Assign DisplayName="Increment Attempt Counter" sap2010:WorkflowViewState.IdRef="Assign_SGPP_IncAtt">
+                                    <Assign.To><OutArgument x:TypeArguments="x:Int32">[attempt]</OutArgument></Assign.To>
+                                    <Assign.Value><InArgument x:TypeArguments="x:Int32">[attempt + 1]</InArgument></Assign.Value>
+                                  </Assign>
+                                </Sequence>
+                              </If.Then>
+                              <If.Else>
+                                <Sequence DisplayName="Read Response Content and Verify Status" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_ReadBody">
+                                  <Assign DisplayName="Read Response Body Text" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Body">
+                                    <Assign.To><OutArgument x:TypeArguments="x:String">[responseBody]</OutArgument></Assign.To>
+                                    <Assign.Value><InArgument x:TypeArguments="x:String">[httpResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()]</InArgument></Assign.Value>
+                                  </Assign>
+                                  <If Condition="[Not httpResponse.IsSuccessStatusCode]" DisplayName="If Non-Success HTTP Status" sap2010:WorkflowViewState.IdRef="If_SGPP_BadHttp">
+                                    <If.Then>
+                                      <Throw DisplayName="Throw HttpRequestException" Exception="[New System.Net.Http.HttpRequestException(&quot;HTTP &quot; &amp; statusCode.ToString &amp; &quot; returned by &quot; &amp; pageUrl)]" sap2010:WorkflowViewState.IdRef="Throw_SGPP_Http" />
+                                    </If.Then>
+                                    <If.Else>
+                                      <Assign DisplayName="Mark Page Fetched Successfully" sap2010:WorkflowViewState.IdRef="Assign_SGPP_PF1">
+                                        <Assign.To><OutArgument x:TypeArguments="x:Boolean">[pageFetched]</OutArgument></Assign.To>
+                                        <Assign.Value><InArgument x:TypeArguments="x:Boolean">True</InArgument></Assign.Value>
+                                      </Assign>
+                                    </If.Else>
+                                  </If>
+                                </Sequence>
+                              </If.Else>
+                            </If>
+                          </Sequence>
+                        </While>
+                        <If Condition="[String.IsNullOrWhiteSpace(responseBody)]" DisplayName="If HTTP 429 Persisted Across All Attempts" sap2010:WorkflowViewState.IdRef="If_SGPP_EmptyBody">
+                          <If.Then>
+                            <Throw DisplayName="Throw Persisted HTTP 429 Exception" Exception="[New System.Net.Http.HttpRequestException(&quot;HTTP 429 rate limit persisted for &quot; &amp; pageUrl)]" sap2010:WorkflowViewState.IdRef="Throw_SGPP_429" />
+                          </If.Then>
+                          <If.Else>
+                            <Sequence DisplayName="Response Body Received" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_BodyOk" />
+                          </If.Else>
+                        </If>
+                        <If Condition="[Not responseBody.TrimStart.StartsWith(&quot;{&quot;)]" DisplayName="Validate JSON Response Format" sap2010:WorkflowViewState.IdRef="If_SGPP_NonJson">
+                          <If.Then>
+                            <Throw DisplayName="Throw Non-JSON Storefront Exception" Exception="[New System.InvalidOperationException(&quot;Non-JSON catalog response from &quot; &amp; pageUrl &amp; &quot; (site may not be an active Shopify storefront).&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_SGPP_Json" />
+                          </If.Then>
+                          <If.Else>
+                            <Sequence DisplayName="Parse Catalog Page Products" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_ParsePg">
+                              <Assign DisplayName="Parse Catalog JSON Object" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Root">
+                                <Assign.To><OutArgument x:TypeArguments="njl:JObject">[catalogRoot]</OutArgument></Assign.To>
+                                <Assign.Value><InArgument x:TypeArguments="njl:JObject">[Newtonsoft.Json.Linq.JObject.Parse(responseBody)]</InArgument></Assign.Value>
+                              </Assign>
+                              <Assign DisplayName="Extract Products Array from Page" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Arr">
+                                <Assign.To><OutArgument x:TypeArguments="njl:JArray">[pageProducts]</OutArgument></Assign.To>
+                                <Assign.Value><InArgument x:TypeArguments="njl:JArray">[TryCast(catalogRoot("products"), Newtonsoft.Json.Linq.JArray)]</InArgument></Assign.Value>
+                              </Assign>
+                              <If Condition="[pageProducts Is Nothing OrElse pageProducts.Count = 0]" DisplayName="If No Products on Current Page" sap2010:WorkflowViewState.IdRef="If_SGPP_ZeroPg">
+                                <If.Then>
+                                  <Assign DisplayName="Stop Pagination" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Stop1">
+                                    <Assign.To><OutArgument x:TypeArguments="x:Boolean">[hasMorePages]</OutArgument></Assign.To>
+                                    <Assign.Value><InArgument x:TypeArguments="x:Boolean">False</InArgument></Assign.Value>
+                                  </Assign>
+                                </If.Then>
+                                <If.Else>
+                                  <Sequence DisplayName="Append Page Products to Catalog List" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_AppendPg">
+                                    <Assign DisplayName="Merge Page Products into Catalog" sap2010:WorkflowViewState.IdRef="Assign_SGPP_MergeCat">
+                                      <Assign.To><OutArgument x:TypeArguments="scg:List(njl:JObject)">[catalog]</OutArgument></Assign.To>
+                                      <Assign.Value><InArgument x:TypeArguments="scg:List(njl:JObject)">[catalog.Concat(pageProducts.OfType(Of Newtonsoft.Json.Linq.JObject)()).ToList]</InArgument></Assign.Value>
+                                    </Assign>
+                                    <If Condition="[pageProducts.Count &lt; 250]" DisplayName="Check Whether Final Page Reached" sap2010:WorkflowViewState.IdRef="If_SGPP_LastPg">
+                                      <If.Then>
+                                        <Assign DisplayName="Stop Pagination After Last Page" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Stop2">
+                                          <Assign.To><OutArgument x:TypeArguments="x:Boolean">[hasMorePages]</OutArgument></Assign.To>
+                                          <Assign.Value><InArgument x:TypeArguments="x:Boolean">False</InArgument></Assign.Value>
+                                        </Assign>
+                                      </If.Then>
+                                      <If.Else>
+                                        <Sequence DisplayName="Pause Before Requesting Next Page" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NextPg">
+                                          <Delay DisplayName="Throttle Between Catalog Pages (600ms)" Duration="00:00:00.600" sap2010:WorkflowViewState.IdRef="Delay_SGPP_Pg" />
+                                          <Assign DisplayName="Advance Page Counter" sap2010:WorkflowViewState.IdRef="Assign_SGPP_IncPg">
+                                            <Assign.To><OutArgument x:TypeArguments="x:Int32">[pageNum]</OutArgument></Assign.To>
+                                            <Assign.Value><InArgument x:TypeArguments="x:Int32">[pageNum + 1]</InArgument></Assign.Value>
+                                          </Assign>
+                                        </Sequence>
+                                      </If.Else>
+                                    </If>
+                                  </Sequence>
+                                </If.Else>
+                              </If>
+                            </Sequence>
+                          </If.Else>
+                        </If>
+                      </Sequence>
+                    </While>
+                    <If Condition="[catalog.Count = 0]" DisplayName="Verify Catalog Is Non-Empty" sap2010:WorkflowViewState.IdRef="If_SGPP_EmptyCat">
+                      <If.Then>
+                        <Throw DisplayName="Throw Empty Catalog Exception" Exception="[New System.InvalidOperationException(&quot;Storefront catalog at &quot; &amp; baseUrl &amp; &quot;/products.json returned 0 products.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_SGPP_EmptyCat" />
+                      </If.Then>
+                      <If.Else>
+                        <Assign DisplayName="Save Catalog in Config Cache" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SaveCache">
+                          <Assign.To><OutArgument x:TypeArguments="x:Object">[in_Config(cacheKey)]</OutArgument></Assign.To>
+                          <Assign.Value><InArgument x:TypeArguments="x:Object">[catalog]</InArgument></Assign.Value>
+                        </Assign>
+                      </If.Else>
+                    </If>
+                  </Sequence>
+                </If.Else>
+              </If>
+            </Sequence>
+            <Sequence sap2010:Annotation.AnnotationText="Pass 1 scans the cached catalog for an exact SKU match (including regional prefixes such as FR-111051), preferring single retail products before bundles or kits." DisplayName="3. Pass 1 - Match Exact SKU Across Storefront Catalog" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Pass1">
+              <Assign DisplayName="Reset Matched Variant" sap2010:WorkflowViewState.IdRef="Assign_SGPP_M0">
+                <Assign.To><OutArgument x:TypeArguments="njl:JObject">[matchedVariant]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="njl:JObject">[Nothing]</InArgument></Assign.Value>
+              </Assign>
+              <Assign DisplayName="Reset Matched Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_MH0">
+                <Assign.To><OutArgument x:TypeArguments="x:String">[matchedHandle]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:String">[String.Empty]</InArgument></Assign.Value>
+              </Assign>
+              <Assign DisplayName="Reset Name Match Flag" sap2010:WorkflowViewState.IdRef="Assign_SGPP_MN0">
+                <Assign.To><OutArgument x:TypeArguments="x:Boolean">[matchedProductByName]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:Boolean">False</InArgument></Assign.Value>
+              </Assign>
+              <Assign DisplayName="Reset Fallback Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_FH0">
+                <Assign.To><OutArgument x:TypeArguments="x:String">[fallbackHandle]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:String">[String.Empty]</InArgument></Assign.Value>
+              </Assign>
+              <ui:ForEach x:TypeArguments="x:Int32" CurrentIndex="{x:Null}" DisplayName="Run Non-Bundle Pass (0) Then Bundle Pass (1)" sap2010:WorkflowViewState.IdRef="ForEach_SGPP_Passes" Values="[New Integer() {0, 1}]">
+                <ui:ForEach.Body>
+                  <ActivityAction x:TypeArguments="x:Int32">
+                    <ActivityAction.Argument>
+                      <DelegateInArgument x:TypeArguments="x:Int32" Name="passIdx" />
+                    </ActivityAction.Argument>
+                    <If Condition="[matchedVariant Is Nothing]" DisplayName="If Variant Not Yet Matched" sap2010:WorkflowViewState.IdRef="If_SGPP_P1Guard">
+                      <If.Then>
+                        <ui:ForEach x:TypeArguments="njl:JObject" CurrentIndex="{x:Null}" DisplayName="Scan Cached Products for Exact SKU" sap2010:WorkflowViewState.IdRef="ForEach_SGPP_P1Prods" Values="[catalog]">
+                          <ui:ForEach.Body>
+                            <ActivityAction x:TypeArguments="njl:JObject">
+                              <ActivityAction.Argument>
+                                <DelegateInArgument x:TypeArguments="njl:JObject" Name="pObj" />
+                              </ActivityAction.Argument>
+                              <If Condition="[matchedVariant Is Nothing]" DisplayName="If Still Searching for SKU" sap2010:WorkflowViewState.IdRef="If_SGPP_P1ProdGuard">
+                                <If.Then>
+                                  <Sequence DisplayName="Inspect Product Variants for SKU" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_P1Prod">
+                                    <Assign DisplayName="Read Product Title" sap2010:WorkflowViewState.IdRef="Assign_SGPP_PT1">
+                                      <Assign.To><OutArgument x:TypeArguments="x:String">[prodTitle]</OutArgument></Assign.To>
+                                      <Assign.Value><InArgument x:TypeArguments="x:String">[If(pObj("title") IsNot Nothing, pObj("title").ToString, String.Empty)]</InArgument></Assign.Value>
+                                    </Assign>
+                                    <Assign DisplayName="Read Product Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_PH1">
+                                      <Assign.To><OutArgument x:TypeArguments="x:String">[prodHandle]</OutArgument></Assign.To>
+                                      <Assign.Value><InArgument x:TypeArguments="x:String">[If(pObj("handle") IsNot Nothing, pObj("handle").ToString, String.Empty)]</InArgument></Assign.Value>
+                                    </Assign>
+                                    <Assign DisplayName="Normalize Product Title and Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_PN1">
+                                      <Assign.To><OutArgument x:TypeArguments="x:String">[normProdText]</OutArgument></Assign.To>
+                                      <Assign.Value><InArgument x:TypeArguments="x:String">[System.Text.RegularExpressions.Regex.Replace((prodTitle &amp; " " &amp; prodHandle).ToLowerInvariant, "[^a-z0-9]+", " ").Trim]</InArgument></Assign.Value>
+                                    </Assign>
+                                    <Assign DisplayName="Check If Product Is Bundle or Kit" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Kit1">
+                                      <Assign.To><OutArgument x:TypeArguments="x:Boolean">[isBundle]</OutArgument></Assign.To>
+                                      <Assign.Value><InArgument x:TypeArguments="x:Boolean">[New String() {"duo", "kit", "set", "coffret", "bundle", "refill", "recharge", "calendrier", "gift", "rewards", "bag"}.Any(Function(w) normProdText.Contains(w) AndAlso Not normTarget.Contains(w))]</InArgument></Assign.Value>
+                                    </Assign>
+                                    <If Condition="[(passIdx = 0 AndAlso Not isBundle) OrElse (passIdx = 1 AndAlso isBundle)]" DisplayName="If Product Matches Current Pass Filter" sap2010:WorkflowViewState.IdRef="If_SGPP_PassFilter">
+                                      <If.Then>
+                                        <Sequence DisplayName="Check Variants Array for Exact SKU" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_P1Vars">
+                                          <Assign DisplayName="Get Product Variants Array" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Vars1">
+                                            <Assign.To><OutArgument x:TypeArguments="njl:JArray">[variants]</OutArgument></Assign.To>
+                                            <Assign.Value><InArgument x:TypeArguments="njl:JArray">[TryCast(pObj("variants"), Newtonsoft.Json.Linq.JArray)]</InArgument></Assign.Value>
+                                          </Assign>
+                                          <If Condition="[variants IsNot Nothing]" DisplayName="If Product Has Variants" sap2010:WorkflowViewState.IdRef="If_SGPP_HasVars1">
+                                            <If.Then>
+                                              <ui:ForEach x:TypeArguments="njl:JToken" CurrentIndex="{x:Null}" DisplayName="For Each Variant in Product" sap2010:WorkflowViewState.IdRef="ForEach_SGPP_P1Var" Values="[variants]">
+                                                <ui:ForEach.Body>
+                                                  <ActivityAction x:TypeArguments="njl:JToken">
+                                                    <ActivityAction.Argument>
+                                                      <DelegateInArgument x:TypeArguments="njl:JToken" Name="vTok" />
+                                                    </ActivityAction.Argument>
+                                                    <If Condition="[matchedVariant Is Nothing]" DisplayName="If Variant Not Yet Found" sap2010:WorkflowViewState.IdRef="If_SGPP_VarGuard">
+                                                      <If.Then>
+                                                        <Sequence DisplayName="Compare Variant SKU Against Target SKU" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_CmpSku">
+                                                          <Assign DisplayName="Cast Variant Token" sap2010:WorkflowViewState.IdRef="Assign_SGPP_VObj1">
+                                                            <Assign.To><OutArgument x:TypeArguments="njl:JObject">[variantObj]</OutArgument></Assign.To>
+                                                            <Assign.Value><InArgument x:TypeArguments="njl:JObject">[CType(vTok, Newtonsoft.Json.Linq.JObject)]</InArgument></Assign.Value>
+                                                          </Assign>
+                                                          <Assign DisplayName="Read Variant SKU" sap2010:WorkflowViewState.IdRef="Assign_SGPP_VSku1">
+                                                            <Assign.To><OutArgument x:TypeArguments="x:String">[variantSku]</OutArgument></Assign.To>
+                                                            <Assign.Value><InArgument x:TypeArguments="x:String">[If(variantObj("sku") IsNot Nothing, variantObj("sku").ToString.Trim, String.Empty)]</InArgument></Assign.Value>
+                                                          </Assign>
+                                                          <Assign DisplayName="Evaluate Exact or Regional-Prefixed SKU Match" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SkuOk">
+                                                            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[skuMatches]</OutArgument></Assign.To>
+                                                            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[Not String.IsNullOrWhiteSpace(targetSku) AndAlso Not String.IsNullOrWhiteSpace(variantSku) AndAlso (String.Equals(variantSku, targetSku, StringComparison.OrdinalIgnoreCase) OrElse variantSku.EndsWith("-" &amp; targetSku, StringComparison.OrdinalIgnoreCase) OrElse variantSku.EndsWith("_" &amp; targetSku, StringComparison.OrdinalIgnoreCase))]</InArgument></Assign.Value>
+                                                          </Assign>
+                                                          <If Condition="[skuMatches]" DisplayName="If SKU Matched" sap2010:WorkflowViewState.IdRef="If_SGPP_SkuHit">
+                                                            <If.Then>
+                                                              <Sequence DisplayName="Record Matched SKU Variant" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Hit1">
+                                                                <Assign DisplayName="Store Matched Variant" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SetV1">
+                                                                  <Assign.To><OutArgument x:TypeArguments="njl:JObject">[matchedVariant]</OutArgument></Assign.To>
+                                                                  <Assign.Value><InArgument x:TypeArguments="njl:JObject">[variantObj]</InArgument></Assign.Value>
+                                                                </Assign>
+                                                                <Assign DisplayName="Store Matched Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SetH1">
+                                                                  <Assign.To><OutArgument x:TypeArguments="x:String">[matchedHandle]</OutArgument></Assign.To>
+                                                                  <Assign.Value><InArgument x:TypeArguments="x:String">[prodHandle]</InArgument></Assign.Value>
+                                                                </Assign>
+                                                              </Sequence>
+                                                            </If.Then>
+                                                            <If.Else>
+                                                              <Sequence DisplayName="SKU Did Not Match" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NoHit1" />
+                                                            </If.Else>
+                                                          </If>
+                                                        </Sequence>
+                                                      </If.Then>
+                                                      <If.Else>
+                                                        <Sequence DisplayName="Already Matched" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Already1" />
+                                                      </If.Else>
+                                                    </If>
+                                                  </ActivityAction>
+                                                </ui:ForEach.Body>
+                                              </ui:ForEach>
+                                            </If.Then>
+                                            <If.Else>
+                                              <Sequence DisplayName="No Variants Array" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NoVars1" />
+                                            </If.Else>
+                                          </If>
+                                        </Sequence>
+                                      </If.Then>
+                                      <If.Else>
+                                        <Sequence DisplayName="Skip Product for Current Pass" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_SkipPass" />
+                                      </If.Else>
+                                    </If>
+                                  </Sequence>
+                                </If.Then>
+                                <If.Else>
+                                  <Sequence DisplayName="SKU Match Complete" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_P1Done" />
+                                </If.Else>
+                              </If>
+                            </ActivityAction>
+                          </ui:ForEach.Body>
+                        </ui:ForEach>
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Skip Pass 2 of SKU Search" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_SkipP1B" />
+                      </If.Else>
+                    </If>
+                  </ActivityAction>
+                </ui:ForEach.Body>
+              </ui:ForEach>
+            </Sequence>
+            <Sequence sap2010:Annotation.AnnotationText="Pass 2 runs only when exact SKU lookup fails: scores non-bundle catalog products by normalized title/handle similarity, then matches target size (Oz or ml/g) within tolerance." DisplayName="4. Pass 2 - Fallback Match by Product Name and Normalized Size" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Pass2">
+              <If Condition="[matchedVariant Is Nothing]" DisplayName="If SKU Not Matched Run Name and Size Fallback" sap2010:WorkflowViewState.IdRef="If_SGPP_RunP2">
+                <If.Then>
+                  <Sequence DisplayName="Score Name Candidates and Match Size" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_P2Body">
+                    <Assign DisplayName="Initialize Name Candidates List" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Cand0">
+                      <Assign.To><OutArgument x:TypeArguments="scg:List(s:Tuple(x:Int32, x:String, njl:JObject))">[nameCandidates]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="scg:List(s:Tuple(x:Int32, x:String, njl:JObject))">[New List(Of Tuple(Of Integer, String, Newtonsoft.Json.Linq.JObject))()]</InArgument></Assign.Value>
+                    </Assign>
+                    <ui:ForEach x:TypeArguments="njl:JObject" CurrentIndex="{x:Null}" DisplayName="Score Catalog Products by Title and Handle" sap2010:WorkflowViewState.IdRef="ForEach_SGPP_Score" Values="[catalog]">
+                      <ui:ForEach.Body>
+                        <ActivityAction x:TypeArguments="njl:JObject">
+                          <ActivityAction.Argument>
+                            <DelegateInArgument x:TypeArguments="njl:JObject" Name="pObj" />
+                          </ActivityAction.Argument>
+                          <Sequence DisplayName="Evaluate Name Similarity Score" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_EvalScore">
+                            <Assign DisplayName="Read Candidate Title" sap2010:WorkflowViewState.IdRef="Assign_SGPP_PT2">
+                              <Assign.To><OutArgument x:TypeArguments="x:String">[prodTitle]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="x:String">[If(pObj("title") IsNot Nothing, pObj("title").ToString, String.Empty)]</InArgument></Assign.Value>
+                            </Assign>
+                            <Assign DisplayName="Read Candidate Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_PH2">
+                              <Assign.To><OutArgument x:TypeArguments="x:String">[prodHandle]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="x:String">[If(pObj("handle") IsNot Nothing, pObj("handle").ToString, String.Empty)]</InArgument></Assign.Value>
+                            </Assign>
+                            <Assign DisplayName="Normalize Candidate Title" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NT2">
+                              <Assign.To><OutArgument x:TypeArguments="x:String">[normTitle]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="x:String">[System.Text.RegularExpressions.Regex.Replace(prodTitle.ToLowerInvariant, "[^a-z0-9]+", " ").Trim]</InArgument></Assign.Value>
+                            </Assign>
+                            <Assign DisplayName="Normalize Candidate Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NH2">
+                              <Assign.To><OutArgument x:TypeArguments="x:String">[normHandle]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="x:String">[System.Text.RegularExpressions.Regex.Replace(prodHandle.ToLowerInvariant, "[^a-z0-9]+", " ").Trim]</InArgument></Assign.Value>
+                            </Assign>
+                            <Assign DisplayName="Check Bundle, Balm, and Travel Exclusions" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Excl2">
+                              <Assign.To><OutArgument x:TypeArguments="x:Boolean">[isBundle]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="x:Boolean">[New String() {"duo", "kit", "set", "coffret", "bundle", "refill", "recharge", "calendrier", "gift", "rewards", "bag"}.Any(Function(w) (normTitle &amp; " " &amp; normHandle).Contains(w) AndAlso Not normTarget.Contains(w)) OrElse (Not normTarget.Contains("balm") AndAlso (normTitle.Contains("balm") OrElse normHandle.Contains("balm"))) OrElse (Not normTarget.Contains("travel") AndAlso (normTitle.Contains("travel size") OrElse normHandle.Contains("travel size")))]</InArgument></Assign.Value>
+                            </Assign>
+                            <If Condition="[Not isBundle]" DisplayName="If Product Is Eligible for Name Matching" sap2010:WorkflowViewState.IdRef="If_SGPP_Elig">
+                              <If.Then>
+                                <Sequence DisplayName="Compute Match Score" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_ScoreCalc">
+                                  <Assign DisplayName="Calculate Product Name Match Score" sap2010:WorkflowViewState.IdRef="Assign_SGPP_ScoreVal">
+                                    <Assign.To><OutArgument x:TypeArguments="x:Int32">[matchScore]</OutArgument></Assign.To>
+                                    <Assign.Value><InArgument x:TypeArguments="x:Int32">[If(String.Equals(normTitle, normTarget, StringComparison.OrdinalIgnoreCase), 0, If(normTitle.StartsWith(normTarget &amp; " ") OrElse normTitle.EndsWith(" " &amp; normTarget) OrElse normHandle.EndsWith(" " &amp; normTarget) OrElse String.Equals(normHandle, normTarget, StringComparison.OrdinalIgnoreCase), 10, If(normTitle.Contains(normTarget) OrElse normHandle.Contains(normTarget), 20, If(normSimple.Length &gt;= 6 AndAlso (normTitle.Contains(normSimple) OrElse normHandle.Contains(normSimple)), 30, 999))))]</InArgument></Assign.Value>
+                                  </Assign>
+                                  <If Condition="[matchScore &lt;= 30]" DisplayName="If Score Qualifies Add Candidate" sap2010:WorkflowViewState.IdRef="If_SGPP_AddCand">
+                                    <If.Then>
+                                      <Assign DisplayName="Append Candidate to List" sap2010:WorkflowViewState.IdRef="Assign_SGPP_PushCand">
+                                        <Assign.To><OutArgument x:TypeArguments="scg:List(s:Tuple(x:Int32, x:String, njl:JObject))">[nameCandidates]</OutArgument></Assign.To>
+                                        <Assign.Value><InArgument x:TypeArguments="scg:List(s:Tuple(x:Int32, x:String, njl:JObject))">[nameCandidates.Concat(New Tuple(Of Integer, String, Newtonsoft.Json.Linq.JObject)() {Tuple.Create(matchScore, prodHandle, pObj)}).ToList]</InArgument></Assign.Value>
+                                      </Assign>
+                                    </If.Then>
+                                    <If.Else>
+                                      <Sequence DisplayName="Candidate Below Threshold" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_LowScore" />
+                                    </If.Else>
+                                  </If>
+                                </Sequence>
+                              </If.Then>
+                              <If.Else>
+                                <Sequence DisplayName="Excluded Product" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_SkipExcl" />
+                              </If.Else>
+                            </If>
+                          </Sequence>
+                        </ActivityAction>
+                      </ui:ForEach.Body>
+                    </ui:ForEach>
+                    <If Condition="[nameCandidates.Count &gt; 0]" DisplayName="If Any Name Candidates Found" sap2010:WorkflowViewState.IdRef="If_SGPP_HasCand">
+                      <If.Then>
+                        <Sequence DisplayName="Match Target Size Across Ranked Candidates" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_MatchSz">
+                          <Assign DisplayName="Sort Candidates by Best Match Score" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SortCand">
+                            <Assign.To><OutArgument x:TypeArguments="scg:List(s:Tuple(x:Int32, x:String, njl:JObject))">[nameCandidates]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="scg:List(s:Tuple(x:Int32, x:String, njl:JObject))">[nameCandidates.OrderBy(Function(c) c.Item1).ToList]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Flag Product Found by Name" sap2010:WorkflowViewState.IdRef="Assign_SGPP_ByName">
+                            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[matchedProductByName]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Boolean">True</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Save Best Candidate Handle for Audit" sap2010:WorkflowViewState.IdRef="Assign_SGPP_FBH">
+                            <Assign.To><OutArgument x:TypeArguments="x:String">[fallbackHandle]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:String">[nameCandidates(0).Item2]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Prepare Size Regex Pattern" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SzPat">
+                            <Assign.To><OutArgument x:TypeArguments="x:String">[sizePattern]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.Equals(unitType, "Oz", StringComparison.OrdinalIgnoreCase), "(\d+(?:[\.,]\d+)?)\s*(?:fl\.?\s*)?oz\b", "(\d+(?:[\.,]\d+)?)\s*(?:ml|g)\b")]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Set Numeric Size Tolerance" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SzTol">
+                            <Assign.To><OutArgument x:TypeArguments="x:Double">[sizeTolerance]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Double">[If(String.Equals(unitType, "Oz", StringComparison.OrdinalIgnoreCase), 0.15, 5.0)]</InArgument></Assign.Value>
+                          </Assign>
+                          <ui:ForEach x:TypeArguments="s:Tuple(x:Int32, x:String, njl:JObject)" CurrentIndex="{x:Null}" DisplayName="For Each Ranked Name Candidate" sap2010:WorkflowViewState.IdRef="ForEach_SGPP_Cand" Values="[nameCandidates]">
+                            <ui:ForEach.Body>
+                              <ActivityAction x:TypeArguments="s:Tuple(x:Int32, x:String, njl:JObject)">
+                                <ActivityAction.Argument>
+                                  <DelegateInArgument x:TypeArguments="s:Tuple(x:Int32, x:String, njl:JObject)" Name="cand" />
+                                </ActivityAction.Argument>
+                                <If Condition="[matchedVariant Is Nothing]" DisplayName="If Size Variant Not Yet Matched" sap2010:WorkflowViewState.IdRef="If_SGPP_CandGuard">
+                                  <If.Then>
+                                    <Sequence DisplayName="Inspect Candidate Variants for Target Size" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_CandVars">
+                                      <Assign DisplayName="Get Candidate Variants Array" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Vars2">
+                                        <Assign.To><OutArgument x:TypeArguments="njl:JArray">[variants]</OutArgument></Assign.To>
+                                        <Assign.Value><InArgument x:TypeArguments="njl:JArray">[TryCast(cand.Item3("variants"), Newtonsoft.Json.Linq.JArray)]</InArgument></Assign.Value>
+                                      </Assign>
+                                      <If Condition="[variants IsNot Nothing]" DisplayName="If Candidate Has Variants" sap2010:WorkflowViewState.IdRef="If_SGPP_HasVars2">
+                                        <If.Then>
+                                          <Sequence DisplayName="Match Variant Size or Single Default Title" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_VarSz">
+                                            <ui:ForEach x:TypeArguments="njl:JToken" CurrentIndex="{x:Null}" DisplayName="Check Each Variant Size Label" sap2010:WorkflowViewState.IdRef="ForEach_SGPP_VarSz" Values="[variants]">
+                                              <ui:ForEach.Body>
+                                                <ActivityAction x:TypeArguments="njl:JToken">
+                                                  <ActivityAction.Argument>
+                                                    <DelegateInArgument x:TypeArguments="njl:JToken" Name="vTok" />
+                                                  </ActivityAction.Argument>
+                                                  <If Condition="[matchedVariant Is Nothing AndAlso hasTargetSize]" DisplayName="If Still Looking for Matching Size" sap2010:WorkflowViewState.IdRef="If_SGPP_VGuard2">
+                                                    <If.Then>
+                                                      <Sequence DisplayName="Parse and Compare Variant Size" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_CmpSz">
+                                                        <Assign DisplayName="Cast Variant Object" sap2010:WorkflowViewState.IdRef="Assign_SGPP_VObj2">
+                                                          <Assign.To><OutArgument x:TypeArguments="njl:JObject">[variantObj]</OutArgument></Assign.To>
+                                                          <Assign.Value><InArgument x:TypeArguments="njl:JObject">[CType(vTok, Newtonsoft.Json.Linq.JObject)]</InArgument></Assign.Value>
+                                                        </Assign>
+                                                        <Assign DisplayName="Combine Variant Title and Option1" sap2010:WorkflowViewState.IdRef="Assign_SGPP_VLbl">
+                                                          <Assign.To><OutArgument x:TypeArguments="x:String">[variantSizeLabel]</OutArgument></Assign.To>
+                                                          <Assign.Value><InArgument x:TypeArguments="x:String">[If(variantObj("title") IsNot Nothing, variantObj("title").ToString, String.Empty) &amp; " " &amp; If(variantObj("option1") IsNot Nothing, variantObj("option1").ToString, String.Empty)]</InArgument></Assign.Value>
+                                                        </Assign>
+                                                        <Assign DisplayName="Match Size Regex on Variant Label" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Rx">
+                                                          <Assign.To><OutArgument x:TypeArguments="str:Match">[sizeMatch]</OutArgument></Assign.To>
+                                                          <Assign.Value><InArgument x:TypeArguments="str:Match">[System.Text.RegularExpressions.Regex.Match(variantSizeLabel, sizePattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase)]</InArgument></Assign.Value>
+                                                        </Assign>
+                                                        <If Condition="[sizeMatch.Success AndAlso Math.Abs(Convert.ToDouble(sizeMatch.Groups(1).Value.Replace(&quot;,&quot;, &quot;.&quot;), System.Globalization.CultureInfo.InvariantCulture) - targetSizeVal) &lt;= sizeTolerance]" DisplayName="If Variant Size Matches Within Tolerance" sap2010:WorkflowViewState.IdRef="If_SGPP_SzHit">
+                                                          <If.Then>
+                                                            <Sequence DisplayName="Record Size-Matched Variant" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Hit2">
+                                                              <Assign DisplayName="Store Matched Variant" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SetV2">
+                                                                <Assign.To><OutArgument x:TypeArguments="njl:JObject">[matchedVariant]</OutArgument></Assign.To>
+                                                                <Assign.Value><InArgument x:TypeArguments="njl:JObject">[variantObj]</InArgument></Assign.Value>
+                                                              </Assign>
+                                                              <Assign DisplayName="Store Matched Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SetH2">
+                                                                <Assign.To><OutArgument x:TypeArguments="x:String">[matchedHandle]</OutArgument></Assign.To>
+                                                                <Assign.Value><InArgument x:TypeArguments="x:String">[cand.Item2]</InArgument></Assign.Value>
+                                                              </Assign>
+                                                            </Sequence>
+                                                          </If.Then>
+                                                          <If.Else>
+                                                            <Sequence DisplayName="Variant Size Did Not Match" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NoSzHit" />
+                                                          </If.Else>
+                                                        </If>
+                                                      </Sequence>
+                                                    </If.Then>
+                                                    <If.Else>
+                                                      <Sequence DisplayName="Skip Remaining Variants" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_SkipV2" />
+                                                    </If.Else>
+                                                  </If>
+                                                </ActivityAction>
+                                              </ui:ForEach.Body>
+                                            </ui:ForEach>
+                                            <If Condition="[matchedVariant Is Nothing AndAlso variants.Count = 1 AndAlso String.Equals(If(CType(variants(0), Newtonsoft.Json.Linq.JObject)(&quot;title&quot;), &quot;&quot;).ToString.Trim, &quot;Default Title&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="Handle Single-Size Product (Default Title)" sap2010:WorkflowViewState.IdRef="If_SGPP_DefTitle">
+                                              <If.Then>
+                                                <Sequence DisplayName="Select Single Default Title Variant" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_DefSel">
+                                                  <Assign DisplayName="Store Single Default Variant" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SetV3">
+                                                    <Assign.To><OutArgument x:TypeArguments="njl:JObject">[matchedVariant]</OutArgument></Assign.To>
+                                                    <Assign.Value><InArgument x:TypeArguments="njl:JObject">[CType(variants(0), Newtonsoft.Json.Linq.JObject)]</InArgument></Assign.Value>
+                                                  </Assign>
+                                                  <Assign DisplayName="Store Single Default Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_SetH3">
+                                                    <Assign.To><OutArgument x:TypeArguments="x:String">[matchedHandle]</OutArgument></Assign.To>
+                                                    <Assign.Value><InArgument x:TypeArguments="x:String">[cand.Item2]</InArgument></Assign.Value>
+                                                  </Assign>
+                                                </Sequence>
+                                              </If.Then>
+                                              <If.Else>
+                                                <Sequence DisplayName="Not a Single Default Variant" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NoDef" />
+                                              </If.Else>
+                                            </If>
+                                          </Sequence>
+                                        </If.Then>
+                                        <If.Else>
+                                          <Sequence DisplayName="Candidate Has No Variants" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NoVars2" />
+                                        </If.Else>
+                                      </If>
+                                    </Sequence>
+                                  </If.Then>
+                                  <If.Else>
+                                    <Sequence DisplayName="Already Matched Variant" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Already2" />
+                                  </If.Else>
+                                </If>
+                              </ActivityAction>
+                            </ui:ForEach.Body>
+                          </ui:ForEach>
+                        </Sequence>
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="No Matching Product Names Found" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NoCand" />
+                      </If.Else>
+                    </If>
+                  </Sequence>
+                </If.Then>
+                <If.Else>
+                  <Sequence DisplayName="SKU Already Matched in Pass 1" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_SkipP2" />
+                </If.Else>
+              </If>
+            </Sequence>
+            <Sequence sap2010:Annotation.AnnotationText="Evaluates the matched variant to classify outcome (Not Found, Size Not Available, Out of Stock, Invalid Price, or Success) and resolves regular non-promotional price (compare_at_price &gt; price)." DisplayName="5. Validate Stock Availability and Regular Price" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Validate">
+              <If Condition="[matchedVariant Is Nothing]" DisplayName="If No Matching Variant Found" sap2010:WorkflowViewState.IdRef="If_SGPP_NotFound">
+                <If.Then>
+                  <Sequence DisplayName="Set Not Found or Size Not Available Outcome" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NF">
+                    <Assign DisplayName="Assign Missing Status" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NFSt">
+                      <Assign.To><OutArgument x:TypeArguments="x:String">[out_Status]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:String">[If(matchedProductByName, "Size Not Available", "Not Found")]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Assign Detailed Missing Reason" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NFRsn">
+                      <Assign.To><OutArgument x:TypeArguments="x:String">[out_ErrorReason]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:String">[If(matchedProductByName, String.Format("Product '{0}' exists on {1}, but target size {2} {3} (SKU {4}) is not available.", targetItem, in_SiteName, targetSizeStr, unitType, targetSku), String.Format("Product '{0}' (SKU {1}) was not found on {2}.", targetItem, targetSku, in_SiteName))]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Set Zero Numeric Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NFP">
+                      <Assign.To><OutArgument x:TypeArguments="x:Double">[out_PriceNumeric]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Double">0</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Set Empty Formatted Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NFF">
+                      <Assign.To><OutArgument x:TypeArguments="x:String">[out_FormattedPrice]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:String">[String.Empty]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Assign Fallback Handle" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NFH">
+                      <Assign.To><OutArgument x:TypeArguments="x:String">[out_MatchedHandle]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:String">[fallbackHandle]</InArgument></Assign.Value>
+                    </Assign>
+                  </Sequence>
+                </If.Then>
+                <If.Else>
+                  <Sequence DisplayName="Evaluate Stock Availability and Regular Price" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Found">
+                    <Assign DisplayName="Set Matched Handle Output" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OutH">
+                      <Assign.To><OutArgument x:TypeArguments="x:String">[out_MatchedHandle]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:String">[matchedHandle]</InArgument></Assign.Value>
+                    </Assign>
+                    <Assign DisplayName="Read Variant Stock Availability" sap2010:WorkflowViewState.IdRef="Assign_SGPP_Avail">
+                      <Assign.To><OutArgument x:TypeArguments="x:Boolean">[isAvailable]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Boolean">[matchedVariant("available") IsNot Nothing AndAlso String.Equals(matchedVariant("available").ToString.Trim, "true", StringComparison.OrdinalIgnoreCase)]</InArgument></Assign.Value>
+                    </Assign>
+                    <If Condition="[Not isAvailable]" DisplayName="If Variant Is Out of Stock" sap2010:WorkflowViewState.IdRef="If_SGPP_OOS">
+                      <If.Then>
+                        <Sequence DisplayName="Set Out of Stock Outcome" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_OOS">
+                          <Assign DisplayName="Set Status to Out of Stock" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OOSSt">
+                            <Assign.To><OutArgument x:TypeArguments="x:String">[out_Status]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:String">Out of Stock</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Set Zero Price for Out of Stock" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OOSP">
+                            <Assign.To><OutArgument x:TypeArguments="x:Double">[out_PriceNumeric]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Double">0</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Set Empty Formatted Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OOSF">
+                            <Assign.To><OutArgument x:TypeArguments="x:String">[out_FormattedPrice]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:String">[String.Empty]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Set Out of Stock Error Reason" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OOSR">
+                            <Assign.To><OutArgument x:TypeArguments="x:String">[out_ErrorReason]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:String">[String.Format("SKU {0} ({1} - {2} {3}) is currently Out of Stock on {4}.", targetSku, targetItem, targetSizeStr, unitType, in_SiteName)]</InArgument></Assign.Value>
+                          </Assign>
+                        </Sequence>
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Parse and Validate Regular Retail Price" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Price">
+                          <Assign DisplayName="Check If Current Variant Price Is Numeric" sap2010:WorkflowViewState.IdRef="Assign_SGPP_HasP">
+                            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[hasPrice]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[matchedVariant("price") IsNot Nothing AndAlso System.Text.RegularExpressions.Regex.IsMatch(matchedVariant("price").ToString.Trim, "^\d+(?:[\.,]\d+)?$")]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Parse Current Variant Price Value" sap2010:WorkflowViewState.IdRef="Assign_SGPP_ValP">
+                            <Assign.To><OutArgument x:TypeArguments="x:Double">[priceVal]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Double">[If(hasPrice, Convert.ToDouble(matchedVariant("price").ToString.Trim.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture), 0.0)]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Check If Compare-At Price Is Numeric" sap2010:WorkflowViewState.IdRef="Assign_SGPP_HasC">
+                            <Assign.To><OutArgument x:TypeArguments="x:Boolean">[hasCompare]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Boolean">[matchedVariant("compare_at_price") IsNot Nothing AndAlso matchedVariant("compare_at_price").Type &lt;&gt; Newtonsoft.Json.Linq.JTokenType.Null AndAlso System.Text.RegularExpressions.Regex.IsMatch(matchedVariant("compare_at_price").ToString.Trim, "^\d+(?:[\.,]\d+)?$")]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Parse Compare-At (Regular) Price Value" sap2010:WorkflowViewState.IdRef="Assign_SGPP_ValC">
+                            <Assign.To><OutArgument x:TypeArguments="x:Double">[compareVal]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Double">[If(hasCompare, Convert.ToDouble(matchedVariant("compare_at_price").ToString.Trim.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture), 0.0)]</InArgument></Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Resolve Regular Non-Promotional Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_RegP">
+                            <Assign.To><OutArgument x:TypeArguments="x:Double">[regularPrice]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:Double">[Math.Round(If(hasCompare AndAlso compareVal &gt; priceVal, compareVal, priceVal), 2)]</InArgument></Assign.Value>
+                          </Assign>
+                          <If Condition="[Not hasPrice OrElse regularPrice &lt;= 0 OrElse regularPrice &gt; 2000]" DisplayName="Validate Regular Price Range" sap2010:WorkflowViewState.IdRef="If_SGPP_InvP">
+                            <If.Then>
+                              <Sequence DisplayName="Set Invalid Price Outcome" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_InvP">
+                                <Assign DisplayName="Set Status to Invalid Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_InvSt">
+                                  <Assign.To><OutArgument x:TypeArguments="x:String">[out_Status]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:String">Invalid Price</InArgument></Assign.Value>
+                                </Assign>
+                                <Assign DisplayName="Set Zero Numeric Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_InvN">
+                                  <Assign.To><OutArgument x:TypeArguments="x:Double">[out_PriceNumeric]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:Double">0</InArgument></Assign.Value>
+                                </Assign>
+                                <Assign DisplayName="Set Empty Formatted Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_InvF">
+                                  <Assign.To><OutArgument x:TypeArguments="x:String">[out_FormattedPrice]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:String">[String.Empty]</InArgument></Assign.Value>
+                                </Assign>
+                                <Assign DisplayName="Set Invalid Price Error Reason" sap2010:WorkflowViewState.IdRef="Assign_SGPP_InvR">
+                                  <Assign.To><OutArgument x:TypeArguments="x:String">[out_ErrorReason]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:String">[String.Format("Extracted regular price ({0}) for SKU {1} ({2}) on {3} is invalid.", regularPrice.ToString(System.Globalization.CultureInfo.InvariantCulture), targetSku, targetItem, in_SiteName)]</InArgument></Assign.Value>
+                                </Assign>
+                              </Sequence>
+                            </If.Then>
+                            <If.Else>
+                              <Sequence DisplayName="Set Success Price Outputs" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Succ">
+                                <Assign DisplayName="Set Status to Success" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OkSt">
+                                  <Assign.To><OutArgument x:TypeArguments="x:String">[out_Status]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:String">Success</InArgument></Assign.Value>
+                                </Assign>
+                                <Assign DisplayName="Assign Numeric Regular Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OkN">
+                                  <Assign.To><OutArgument x:TypeArguments="x:Double">[out_PriceNumeric]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:Double">[regularPrice]</InArgument></Assign.Value>
+                                </Assign>
+                                <Assign DisplayName="Format Price with Country Currency Symbol" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OkF">
+                                  <Assign.To><OutArgument x:TypeArguments="x:String">[out_FormattedPrice]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:String">[String.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}{1:0.00}", in_CurrencySymbol.Trim, regularPrice)]</InArgument></Assign.Value>
+                                </Assign>
+                                <Assign DisplayName="Clear Error Reason" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OkR">
+                                  <Assign.To><OutArgument x:TypeArguments="x:String">[out_ErrorReason]</OutArgument></Assign.To>
+                                  <Assign.Value><InArgument x:TypeArguments="x:String">[String.Empty]</InArgument></Assign.Value>
+                                </Assign>
+                              </Sequence>
+                            </If.Else>
+                          </If>
+                        </Sequence>
+                      </If.Else>
+                    </If>
+                  </Sequence>
+                </If.Else>
+              </If>
+            </Sequence>
+          </Sequence>
         </ActivityAction>
       </ui:RetryScope.ActivityBody>
       <ui:RetryScope.Condition>

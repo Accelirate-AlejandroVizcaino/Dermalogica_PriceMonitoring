@@ -1,4 +1,4 @@
-<Activity mc:Ignorable="sap sap2010" x:Class="Excel_ReadInputProducts" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Activity mc:Ignorable="sap sap2010" x:Class="Excel_ReadInputProducts" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <x:Members>
     <x:Property sap2010:Annotation.AnnotationText="Configuration dictionary containing InputReportPath, InputSheetName, and logKey." Name="in_Config" Type="InArgument(scg:Dictionary(x:String, x:Object))" />
     <x:Property sap2010:Annotation.AnnotationText="DataTable containing product rows (RowIndex, SKU, Item, Oz, ml) in exact input spreadsheet order." Name="out_dt_Products" Type="OutArgument(sd:DataTable)" />
@@ -9,7 +9,6 @@
   <sap2010:WorkflowViewState.IdRef>Excel_ReadInputProducts_1</sap2010:WorkflowViewState.IdRef>
   <TextExpression.NamespacesForImplementation>
     <sco:Collection x:TypeArguments="x:String">
-      <x:String>ClosedXML.Excel</x:String>
       <x:String>GlobalConstantsNamespace</x:String>
       <x:String>GlobalVariablesNamespace</x:String>
       <x:String>Microsoft.VisualBasic</x:String>
@@ -24,13 +23,15 @@
       <x:String>System.Globalization</x:String>
       <x:String>System.IO</x:String>
       <x:String>System.Linq</x:String>
+      <x:String>System.Text.RegularExpressions</x:String>
       <x:String>UiPath.Core</x:String>
       <x:String>UiPath.Core.Activities</x:String>
+      <x:String>UiPath.Excel</x:String>
+      <x:String>UiPath.Excel.Activities</x:String>
     </sco:Collection>
   </TextExpression.NamespacesForImplementation>
   <TextExpression.ReferencesForImplementation>
     <sco:Collection x:TypeArguments="AssemblyReference">
-      <AssemblyReference>ClosedXML</AssemblyReference>
       <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
       <AssemblyReference>mscorlib</AssemblyReference>
       <AssemblyReference>System</AssemblyReference>
@@ -46,6 +47,7 @@
       <AssemblyReference>System.ObjectModel</AssemblyReference>
       <AssemblyReference>System.Private.CoreLib</AssemblyReference>
       <AssemblyReference>System.Private.Xml</AssemblyReference>
+      <AssemblyReference>System.Text.RegularExpressions</AssemblyReference>
       <AssemblyReference>System.Xaml</AssemblyReference>
       <AssemblyReference>UiPath.Excel</AssemblyReference>
       <AssemblyReference>UiPath.Excel.Activities</AssemblyReference>
@@ -54,34 +56,362 @@
       <AssemblyReference>UiPath.Workflow</AssemblyReference>
     </sco:Collection>
   </TextExpression.ReferencesForImplementation>
-  <Sequence sap2010:Annotation.AnnotationText="Reads the configurable product catalog from RPA_InternetPriceMonitoring_Report.xlsx using ClosedXML (no Excel desktop dependency), dynamically locating the SKU/Item/Oz/ml header row and preserving exact source row order." DisplayName="Excel_ReadInputProducts" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_1">
+  <Sequence sap2010:Annotation.AnnotationText="Reads the configurable product catalog from RPA_InternetPriceMonitoring_Report.xlsx using native UiPath Workbook ReadRange, dynamically locating the SKU/Item/Oz/ml header row and preserving exact source row order." DisplayName="Excel_ReadInputProducts" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_1">
     <Sequence.Variables>
       <Variable x:TypeArguments="x:String" Name="inputPath" />
       <Variable x:TypeArguments="x:String" Name="sheetName" />
+      <Variable x:TypeArguments="x:Boolean" Name="fileExists" />
+      <Variable x:TypeArguments="sd:DataTable" Name="dt_Raw" />
+      <Variable x:TypeArguments="x:Int32" Name="headerRowIdx" />
+      <Variable x:TypeArguments="x:Int32" Name="skuCol" />
+      <Variable x:TypeArguments="x:Int32" Name="itemCol" />
+      <Variable x:TypeArguments="x:Int32" Name="ozCol" />
+      <Variable x:TypeArguments="x:Int32" Name="mlCol" />
+      <Variable x:TypeArguments="x:Int32" Name="rowCursor" />
+      <Variable x:TypeArguments="x:Int32" Name="colCursor" />
+      <Variable x:TypeArguments="x:String" Name="cellText" />
+      <Variable x:TypeArguments="x:Int32" Name="seqIdx" />
+      <Variable x:TypeArguments="x:String" Name="skuVal" />
+      <Variable x:TypeArguments="x:String" Name="itemVal" />
+      <Variable x:TypeArguments="x:String" Name="ozVal" />
+      <Variable x:TypeArguments="x:String" Name="mlVal" />
     </Sequence.Variables>
-    <Assign DisplayName="Resolve Input Excel Path" sap2010:WorkflowViewState.IdRef="Assign_ERIP_1">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:String">[inputPath]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[in_Config("InputReportPath").ToString.Trim]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <Assign DisplayName="Resolve Input Sheet Name" sap2010:WorkflowViewState.IdRef="Assign_ERIP_2">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:String">[sheetName]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("InputSheetName"), in_Config("InputSheetName").ToString.Trim, "Pricing Report")]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Opens the input workbook via ClosedXML, locates the header row containing SKU and Item columns, and reads every non-empty product row preserving exact row order." Code="If Not System.IO.File.Exists(in_InputPath) Then&#xA;    Throw New System.IO.FileNotFoundException(&quot;Input pricing report Excel not found at: &quot; &amp; in_InputPath, in_InputPath)&#xA;End If&#xA;&#xA;Dim dt As New System.Data.DataTable(&quot;InputProducts&quot;)&#xA;dt.Columns.Add(&quot;RowIndex&quot;, GetType(Integer))&#xA;dt.Columns.Add(&quot;SKU&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;Item&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;Oz&quot;, GetType(String))&#xA;dt.Columns.Add(&quot;ml&quot;, GetType(String))&#xA;&#xA;Using wb As New ClosedXML.Excel.XLWorkbook(in_InputPath)&#xA;    Dim ws As ClosedXML.Excel.IXLWorksheet = Nothing&#xA;    If wb.Worksheets.Contains(in_SheetName) Then&#xA;        ws = wb.Worksheet(in_SheetName)&#xA;    Else&#xA;        ws = wb.Worksheets.First()&#xA;    End If&#xA;&#xA;    Dim headerRow As Integer = -1&#xA;    Dim skuCol As Integer = -1&#xA;    Dim itemCol As Integer = -1&#xA;    Dim ozCol As Integer = -1&#xA;    Dim mlCol As Integer = -1&#xA;&#xA;    Dim lastRow As Integer = If(ws.LastRowUsed() IsNot Nothing, ws.LastRowUsed().RowNumber(), 0)&#xA;    Dim lastCol As Integer = If(ws.LastColumnUsed() IsNot Nothing, ws.LastColumnUsed().ColumnNumber(), 0)&#xA;&#xA;    For r As Integer = 1 To Math.Min(20, lastRow)&#xA;        For c As Integer = 1 To lastCol&#xA;            Dim val As String = ws.Cell(r, c).GetString().Trim()&#xA;            If String.Equals(val, &quot;SKU&quot;, StringComparison.OrdinalIgnoreCase) Then skuCol = c&#xA;            If String.Equals(val, &quot;Item&quot;, StringComparison.OrdinalIgnoreCase) Then itemCol = c&#xA;            If String.Equals(val, &quot;Oz&quot;, StringComparison.OrdinalIgnoreCase) Then ozCol = c&#xA;            If String.Equals(val, &quot;ml&quot;, StringComparison.OrdinalIgnoreCase) Then mlCol = c&#xA;        Next&#xA;        If skuCol &gt; 0 AndAlso itemCol &gt; 0 Then&#xA;            headerRow = r&#xA;            Exit For&#xA;        End If&#xA;    Next&#xA;&#xA;    If headerRow &lt; 0 Then&#xA;        Throw New System.InvalidOperationException(&quot;Could not locate required 'SKU' and 'Item' header columns in worksheet '&quot; &amp; ws.Name &amp; &quot;'.&quot;)&#xA;    End If&#xA;&#xA;    Dim seqIdx As Integer = 0&#xA;    For r As Integer = headerRow + 1 To lastRow&#xA;        Dim skuVal As String = ws.Cell(r, skuCol).GetFormattedString().Trim()&#xA;        Dim itemVal As String = ws.Cell(r, itemCol).GetFormattedString().Trim()&#xA;        Dim ozVal As String = If(ozCol &gt; 0, ws.Cell(r, ozCol).GetFormattedString().Trim(), String.Empty)&#xA;        Dim mlVal As String = If(mlCol &gt; 0, ws.Cell(r, mlCol).GetFormattedString().Trim(), String.Empty)&#xA;&#xA;        If String.IsNullOrWhiteSpace(skuVal) AndAlso String.IsNullOrWhiteSpace(itemVal) Then&#xA;            Continue For&#xA;        End If&#xA;&#xA;        ' Clean floating-point artifacts like 5.0999999999999996 if raw double&#xA;        Dim numTmp As Double&#xA;        If ozCol &gt; 0 AndAlso ws.Cell(r, ozCol).DataType = ClosedXML.Excel.XLDataType.Number Then&#xA;            numTmp = Math.Round(ws.Cell(r, ozCol).GetDouble(), 2)&#xA;            ozVal = numTmp.ToString(&quot;0.##&quot;, System.Globalization.CultureInfo.InvariantCulture)&#xA;        End If&#xA;        If mlCol &gt; 0 AndAlso ws.Cell(r, mlCol).DataType = ClosedXML.Excel.XLDataType.Number Then&#xA;            numTmp = Math.Round(ws.Cell(r, mlCol).GetDouble(), 2)&#xA;            mlVal = numTmp.ToString(&quot;0.##&quot;, System.Globalization.CultureInfo.InvariantCulture)&#xA;        End If&#xA;&#xA;        seqIdx += 1&#xA;        dt.Rows.Add(seqIdx, skuVal, itemVal, ozVal, mlVal)&#xA;    Next&#xA;End Using&#xA;&#xA;If dt.Rows.Count = 0 Then&#xA;    Throw New System.InvalidOperationException(&quot;No product rows were found in input Excel file: &quot; &amp; in_InputPath)&#xA;End If&#xA;out_dtProducts = dt" DisplayName="Read Product Catalog from Excel" sap2010:WorkflowViewState.IdRef="InvokeCode_ERIP_1">
-      <ui:InvokeCode.Arguments>
-        <InArgument x:TypeArguments="x:String" x:Key="in_InputPath">[inputPath]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_SheetName">[sheetName]</InArgument>
-        <OutArgument x:TypeArguments="sd:DataTable" x:Key="out_dtProducts">[out_dt_Products]</OutArgument>
-      </ui:InvokeCode.Arguments>
-    </ui:InvokeCode>
+    <Sequence sap2010:Annotation.AnnotationText="Resolves the input Excel file path and sheet name from Config and verifies the file exists on disk." DisplayName="1. Validate Input File and Read Raw Worksheet" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_Read">
+      <Assign DisplayName="Resolve Input Excel Path" sap2010:WorkflowViewState.IdRef="Assign_ERIP_1">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:String">[inputPath]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:String">[in_Config("InputReportPath").ToString.Trim]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Resolve Input Sheet Name" sap2010:WorkflowViewState.IdRef="Assign_ERIP_2">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:String">[sheetName]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("InputSheetName"), in_Config("InputSheetName").ToString.Trim, "Pricing Report")]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <ui:PathExists Resource="{x:Null}" DisplayName="Check Input Excel File Exists" Exists="[fileExists]" sap2010:WorkflowViewState.IdRef="PathExists_ERIP_1" Path="[inputPath]" PathType="File" />
+      <If Condition="[Not fileExists]" DisplayName="If Input File Missing Throw Exception" sap2010:WorkflowViewState.IdRef="If_ERIP_Exists">
+        <If.Then>
+          <Throw DisplayName="Throw FileNotFoundException" Exception="[New System.IO.FileNotFoundException(&quot;Input pricing report Excel not found at: &quot; &amp; inputPath, inputPath)]" sap2010:WorkflowViewState.IdRef="Throw_ERIP_1" />
+        </If.Then>
+        <If.Else>
+          <Sequence DisplayName="Input File Verified" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_ExistsOk" />
+        </If.Else>
+      </If>
+      <ui:ReadRange Range="{x:Null}" AddHeaders="False" DataTable="[dt_Raw]" DisplayName="Read Raw Product Sheet via Workbook ReadRange" sap2010:WorkflowViewState.IdRef="ReadRange_ERIP_1" SheetName="[sheetName]" WorkbookPath="[inputPath]" />
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Creates the structured out_dt_Products DataTable schema (RowIndex, SKU, Item, Oz, ml)." DisplayName="2. Initialize Output Products DataTable Schema" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_Schema">
+      <Assign DisplayName="Create Empty InputProducts DataTable" sap2010:WorkflowViewState.IdRef="Assign_ERIP_DtInit">
+        <Assign.To>
+          <OutArgument x:TypeArguments="sd:DataTable">[out_dt_Products]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable("InputProducts")]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <ui:AddDataColumn x:TypeArguments="x:Int32" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="RowIndex" DataTable="[out_dt_Products]" DisplayName="Add RowIndex Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_1" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SKU" DataTable="[out_dt_Products]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_2" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Item" DataTable="[out_dt_Products]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_3" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Oz" DataTable="[out_dt_Products]" DisplayName="Add Oz Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_4" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="ml" DataTable="[out_dt_Products]" DisplayName="Add ml Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_5" />
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Scans the first 20 rows of the raw worksheet to dynamically identify the header row and column positions for SKU, Item, Oz, and ml." DisplayName="3. Locate SKU and Item Header Row" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_Header">
+      <Assign DisplayName="Initialize Header Row Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_H1">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Int32">[headerRowIdx]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Int32">-1</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Initialize Column Indices" sap2010:WorkflowViewState.IdRef="Assign_ERIP_H2">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Int32">[skuCol]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Int32">-1</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Initialize Item Column Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_H3">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Int32">[itemCol]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Int32">-1</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Initialize Oz Column Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_H4">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Int32">[ozCol]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Int32">-1</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Initialize ml Column Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_H5">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Int32">[mlCol]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Int32">-1</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Start Header Scan at Row 0" sap2010:WorkflowViewState.IdRef="Assign_ERIP_H6">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Int32">[rowCursor]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Int32">0</InArgument>
+        </Assign.Value>
+      </Assign>
+      <While DisplayName="Scan Top Rows for Header Columns" sap2010:WorkflowViewState.IdRef="While_ERIP_Header">
+        <While.Condition>[rowCursor &lt; Math.Min(20, dt_Raw.Rows.Count) AndAlso headerRowIdx &lt; 0]</While.Condition>
+        <Sequence DisplayName="Inspect Current Candidate Header Row" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_ScanRow">
+          <Assign DisplayName="Reset Candidate Column Cursor" sap2010:WorkflowViewState.IdRef="Assign_ERIP_C0">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:Int32">[colCursor]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:Int32">0</InArgument>
+            </Assign.Value>
+          </Assign>
+          <While DisplayName="Scan Columns in Candidate Row" sap2010:WorkflowViewState.IdRef="While_ERIP_Cols">
+            <While.Condition>[colCursor &lt; dt_Raw.Columns.Count]</While.Condition>
+            <Sequence DisplayName="Match Column Header Name" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_MatchCol">
+              <Assign DisplayName="Read Cell Text" sap2010:WorkflowViewState.IdRef="Assign_ERIP_CellTxt">
+                <Assign.To>
+                  <OutArgument x:TypeArguments="x:String">[cellText]</OutArgument>
+                </Assign.To>
+                <Assign.Value>
+                  <InArgument x:TypeArguments="x:String">[If(dt_Raw.Rows(rowCursor)(colCursor) Is Nothing OrElse Convert.IsDBNull(dt_Raw.Rows(rowCursor)(colCursor)), String.Empty, dt_Raw.Rows(rowCursor)(colCursor).ToString.Trim)]</InArgument>
+                </Assign.Value>
+              </Assign>
+              <If Condition="[String.Equals(cellText, &quot;SKU&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is SKU" sap2010:WorkflowViewState.IdRef="If_ERIP_C1">
+                <If.Then>
+                  <Assign DisplayName="Record skuCol Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_SetSku">
+                    <Assign.To>
+                      <OutArgument x:TypeArguments="x:Int32">[skuCol]</OutArgument>
+                    </Assign.To>
+                    <Assign.Value>
+                      <InArgument x:TypeArguments="x:Int32">[colCursor]</InArgument>
+                    </Assign.Value>
+                  </Assign>
+                </If.Then>
+                <If.Else>
+                  <Sequence DisplayName="Not SKU Column" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_NotSku" />
+                </If.Else>
+              </If>
+              <If Condition="[String.Equals(cellText, &quot;Item&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is Item" sap2010:WorkflowViewState.IdRef="If_ERIP_C2">
+                <If.Then>
+                  <Assign DisplayName="Record itemCol Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_SetItem">
+                    <Assign.To>
+                      <OutArgument x:TypeArguments="x:Int32">[itemCol]</OutArgument>
+                    </Assign.To>
+                    <Assign.Value>
+                      <InArgument x:TypeArguments="x:Int32">[colCursor]</InArgument>
+                    </Assign.Value>
+                  </Assign>
+                </If.Then>
+                <If.Else>
+                  <Sequence DisplayName="Not Item Column" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_NotItem" />
+                </If.Else>
+              </If>
+              <If Condition="[String.Equals(cellText, &quot;Oz&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is Oz" sap2010:WorkflowViewState.IdRef="If_ERIP_C3">
+                <If.Then>
+                  <Assign DisplayName="Record ozCol Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_SetOz">
+                    <Assign.To>
+                      <OutArgument x:TypeArguments="x:Int32">[ozCol]</OutArgument>
+                    </Assign.To>
+                    <Assign.Value>
+                      <InArgument x:TypeArguments="x:Int32">[colCursor]</InArgument>
+                    </Assign.Value>
+                  </Assign>
+                </If.Then>
+                <If.Else>
+                  <Sequence DisplayName="Not Oz Column" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_NotOz" />
+                </If.Else>
+              </If>
+              <If Condition="[String.Equals(cellText, &quot;ml&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is ml" sap2010:WorkflowViewState.IdRef="If_ERIP_C4">
+                <If.Then>
+                  <Assign DisplayName="Record mlCol Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_SetMl">
+                    <Assign.To>
+                      <OutArgument x:TypeArguments="x:Int32">[mlCol]</OutArgument>
+                    </Assign.To>
+                    <Assign.Value>
+                      <InArgument x:TypeArguments="x:Int32">[colCursor]</InArgument>
+                    </Assign.Value>
+                  </Assign>
+                </If.Then>
+                <If.Else>
+                  <Sequence DisplayName="Not ml Column" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_NotMl" />
+                </If.Else>
+              </If>
+              <Assign DisplayName="Advance Column Cursor" sap2010:WorkflowViewState.IdRef="Assign_ERIP_NextCol">
+                <Assign.To>
+                  <OutArgument x:TypeArguments="x:Int32">[colCursor]</OutArgument>
+                </Assign.To>
+                <Assign.Value>
+                  <InArgument x:TypeArguments="x:Int32">[colCursor + 1]</InArgument>
+                </Assign.Value>
+              </Assign>
+            </Sequence>
+          </While>
+          <If Condition="[skuCol &gt;= 0 AndAlso itemCol &gt;= 0]" DisplayName="If Required Headers Found" sap2010:WorkflowViewState.IdRef="If_ERIP_FoundHdr">
+            <If.Then>
+              <Assign DisplayName="Record Header Row Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_SetHdr">
+                <Assign.To>
+                  <OutArgument x:TypeArguments="x:Int32">[headerRowIdx]</OutArgument>
+                </Assign.To>
+                <Assign.Value>
+                  <InArgument x:TypeArguments="x:Int32">[rowCursor]</InArgument>
+                </Assign.Value>
+              </Assign>
+            </If.Then>
+            <If.Else>
+              <Assign DisplayName="Advance Candidate Header Row" sap2010:WorkflowViewState.IdRef="Assign_ERIP_NextHdrRow">
+                <Assign.To>
+                  <OutArgument x:TypeArguments="x:Int32">[rowCursor]</OutArgument>
+                </Assign.To>
+                <Assign.Value>
+                  <InArgument x:TypeArguments="x:Int32">[rowCursor + 1]</InArgument>
+                </Assign.Value>
+              </Assign>
+            </If.Else>
+          </If>
+        </Sequence>
+      </While>
+      <If Condition="[headerRowIdx &lt; 0]" DisplayName="If Header Row Not Found Throw Exception" sap2010:WorkflowViewState.IdRef="If_ERIP_NoHdr">
+        <If.Then>
+          <Throw DisplayName="Throw Missing Header Columns Exception" Exception="[New System.InvalidOperationException(&quot;Could not locate required 'SKU' and 'Item' header columns in worksheet '&quot; &amp; sheetName &amp; &quot;'.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_ERIP_2" />
+        </If.Then>
+        <If.Else>
+          <Sequence DisplayName="Header Row Located" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_HdrOk" />
+        </If.Else>
+      </If>
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Iterates through all rows below the header row, cleans numeric Oz/ml formatting artifacts, and adds each non-empty product to out_dt_Products in exact source order." DisplayName="4. Extract Product Rows Preserving Source Order" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_Extract">
+      <Assign DisplayName="Initialize Product Sequence Counter" sap2010:WorkflowViewState.IdRef="Assign_ERIP_Seq0">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Int32">[seqIdx]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Int32">0</InArgument>
+        </Assign.Value>
+      </Assign>
+      <Assign DisplayName="Start Data Extraction Below Header Row" sap2010:WorkflowViewState.IdRef="Assign_ERIP_StartData">
+        <Assign.To>
+          <OutArgument x:TypeArguments="x:Int32">[rowCursor]</OutArgument>
+        </Assign.To>
+        <Assign.Value>
+          <InArgument x:TypeArguments="x:Int32">[headerRowIdx + 1]</InArgument>
+        </Assign.Value>
+      </Assign>
+      <While DisplayName="For Each Product Row Below Header" sap2010:WorkflowViewState.IdRef="While_ERIP_Data">
+        <While.Condition>[rowCursor &lt; dt_Raw.Rows.Count]</While.Condition>
+        <Sequence DisplayName="Read and Normalize Single Product Row" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_Row">
+          <Assign DisplayName="Read SKU Value" sap2010:WorkflowViewState.IdRef="Assign_ERIP_Val1">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[skuVal]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(dt_Raw.Rows(rowCursor)(skuCol) Is Nothing OrElse Convert.IsDBNull(dt_Raw.Rows(rowCursor)(skuCol)), String.Empty, dt_Raw.Rows(rowCursor)(skuCol).ToString.Trim)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Read Item Value" sap2010:WorkflowViewState.IdRef="Assign_ERIP_Val2">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[itemVal]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(dt_Raw.Rows(rowCursor)(itemCol) Is Nothing OrElse Convert.IsDBNull(dt_Raw.Rows(rowCursor)(itemCol)), String.Empty, dt_Raw.Rows(rowCursor)(itemCol).ToString.Trim)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Read Raw Oz Value" sap2010:WorkflowViewState.IdRef="Assign_ERIP_Val3">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[ozVal]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(ozCol &gt;= 0 AndAlso dt_Raw.Rows(rowCursor)(ozCol) IsNot Nothing AndAlso Not Convert.IsDBNull(dt_Raw.Rows(rowCursor)(ozCol)), dt_Raw.Rows(rowCursor)(ozCol).ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Read Raw ml Value" sap2010:WorkflowViewState.IdRef="Assign_ERIP_Val4">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[mlVal]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[If(mlCol &gt;= 0 AndAlso dt_Raw.Rows(rowCursor)(mlCol) IsNot Nothing AndAlso Not Convert.IsDBNull(dt_Raw.Rows(rowCursor)(mlCol)), dt_Raw.Rows(rowCursor)(mlCol).ToString.Trim, String.Empty)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <If Condition="[Not (String.IsNullOrWhiteSpace(skuVal) AndAlso String.IsNullOrWhiteSpace(itemVal))]" DisplayName="If Product Row Is Non-Empty" sap2010:WorkflowViewState.IdRef="If_ERIP_NonEmptyRow">
+            <If.Then>
+              <Sequence DisplayName="Normalize Sizes and Append Product Row" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_AppendRow">
+                <If Condition="[System.Text.RegularExpressions.Regex.IsMatch(ozVal.Trim, &quot;^\d+(?:[\.,]\d+)?$&quot;)]" DisplayName="Normalize Numeric Oz Precision" sap2010:WorkflowViewState.IdRef="If_ERIP_NormOz">
+                  <If.Then>
+                    <Assign DisplayName="Format Oz to 2 Decimals Max" sap2010:WorkflowViewState.IdRef="Assign_ERIP_FmtOz">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[ozVal]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[Math.Round(Convert.ToDouble(ozVal.Trim.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture), 2).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                  </If.Then>
+                  <If.Else>
+                    <Sequence DisplayName="Keep Original Oz Text" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_KeepOz" />
+                  </If.Else>
+                </If>
+                <If Condition="[System.Text.RegularExpressions.Regex.IsMatch(mlVal.Trim, &quot;^\d+(?:[\.,]\d+)?$&quot;)]" DisplayName="Normalize Numeric ml Precision" sap2010:WorkflowViewState.IdRef="If_ERIP_NormMl">
+                  <If.Then>
+                    <Assign DisplayName="Format ml to 2 Decimals Max" sap2010:WorkflowViewState.IdRef="Assign_ERIP_FmtMl">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[mlVal]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">[Math.Round(Convert.ToDouble(mlVal.Trim.Replace(",", "."), System.Globalization.CultureInfo.InvariantCulture), 2).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)]</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                  </If.Then>
+                  <If.Else>
+                    <Sequence DisplayName="Keep Original ml Text" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_KeepMl" />
+                  </If.Else>
+                </If>
+                <Assign DisplayName="Increment Product Sequence Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_IncSeq">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:Int32">[seqIdx]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:Int32">[seqIdx + 1]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <ui:AddDataRow DataRow="{x:Null}" ArrayRow="[New Object() {seqIdx, skuVal, itemVal, ozVal, mlVal}]" DataTable="[out_dt_Products]" DisplayName="Add Product Row to out_dt_Products" sap2010:WorkflowViewState.IdRef="AddDataRow_ERIP_1" />
+              </Sequence>
+            </If.Then>
+            <If.Else>
+              <Sequence DisplayName="Skip Blank Excel Row" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_SkipBlank" />
+            </If.Else>
+          </If>
+          <Assign DisplayName="Advance Data Row Cursor" sap2010:WorkflowViewState.IdRef="Assign_ERIP_NextDataRow">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:Int32">[rowCursor]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:Int32">[rowCursor + 1]</InArgument>
+            </Assign.Value>
+          </Assign>
+        </Sequence>
+      </While>
+      <If Condition="[out_dt_Products.Rows.Count = 0]" DisplayName="Verify At Least One Product Loaded" sap2010:WorkflowViewState.IdRef="If_ERIP_Zero">
+        <If.Then>
+          <Throw DisplayName="Throw Empty Product Catalog Exception" Exception="[New System.InvalidOperationException(&quot;No product rows were found in input Excel file: &quot; &amp; inputPath)]" sap2010:WorkflowViewState.IdRef="Throw_ERIP_3" />
+        </If.Then>
+        <If.Else>
+          <Sequence DisplayName="Product Catalog Non-Empty" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_ZeroOk" />
+        </If.Else>
+      </If>
+    </Sequence>
     <ui:LogMessage DisplayName="Log Products Loaded" sap2010:WorkflowViewState.IdRef="LogMessage_ERIP_1" Level="Info" Message="[String.Format(&quot;[{0}] Loaded {1} product(s) from '{2}' (preserving source order).&quot;, in_Config(&quot;logKey&quot;).ToString, out_dt_Products.Rows.Count.ToString, Path.GetFileName(inputPath))]" />
   </Sequence>
 </Activity>

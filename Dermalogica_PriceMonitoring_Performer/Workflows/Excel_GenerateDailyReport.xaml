@@ -9,7 +9,6 @@
   <sap2010:WorkflowViewState.IdRef>Excel_GenerateDailyReport_1</sap2010:WorkflowViewState.IdRef>
   <TextExpression.NamespacesForImplementation>
     <sco:Collection x:TypeArguments="x:String">
-      <x:String>ClosedXML.Excel</x:String>
       <x:String>GlobalConstantsNamespace</x:String>
       <x:String>GlobalVariablesNamespace</x:String>
       <x:String>Microsoft.VisualBasic</x:String>
@@ -26,11 +25,12 @@
       <x:String>System.Linq</x:String>
       <x:String>UiPath.Core</x:String>
       <x:String>UiPath.Core.Activities</x:String>
+      <x:String>UiPath.Excel</x:String>
+      <x:String>UiPath.Excel.Activities</x:String>
     </sco:Collection>
   </TextExpression.NamespacesForImplementation>
   <TextExpression.ReferencesForImplementation>
     <sco:Collection x:TypeArguments="AssemblyReference">
-      <AssemblyReference>ClosedXML</AssemblyReference>
       <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
       <AssemblyReference>mscorlib</AssemblyReference>
       <AssemblyReference>System</AssemblyReference>
@@ -54,50 +54,186 @@
       <AssemblyReference>UiPath.Workflow</AssemblyReference>
     </sco:Collection>
   </TextExpression.ReferencesForImplementation>
-  <Sequence sap2010:Annotation.AnnotationText="Generates the styled daily timestamped Pricing Report Excel file (RPA_InternetPriceMonitoring_Report_yyyyMMdd_HHmmss.xlsx) segmented by currency group, preserving product order, applying each country's currency symbol format, and highlighting any Out of Stock / Not Found / Invalid Price / Site Error cells." DisplayName="Excel_GenerateDailyReport" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_1">
+  <Sequence sap2010:Annotation.AnnotationText="Generates the daily timestamped Pricing Report Excel file (RPA_InternetPriceMonitoring_Report_yyyyMMdd_HHmmss.xlsx) using native UiPath DataTable and Workbook WriteRange activities, preserving product order, formatting prices with each country's currency symbol, and displaying explicit exception statuses." DisplayName="Excel_GenerateDailyReport" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_1">
     <Sequence.Variables>
       <Variable x:TypeArguments="sd:DataTable" Name="dt_Ledger" />
       <Variable x:TypeArguments="x:String" Name="outputFolder" />
       <Variable x:TypeArguments="x:String" Name="runId" />
+      <Variable x:TypeArguments="scg:List(x:String)" Name="orderedSkus" />
+      <Variable x:TypeArguments="scg:List(x:String)" Name="siteCodes" />
+      <Variable x:TypeArguments="scg:Dictionary(x:String, x:String)" Name="siteHeaderMap" />
+      <Variable x:TypeArguments="scg:Dictionary(x:String, sd:DataRow)" Name="lookupMap" />
+      <Variable x:TypeArguments="sd:DataTable" Name="dt_DailyReport" />
+      <Variable x:TypeArguments="sd:DataRow" Name="firstProdRow" />
+      <Variable x:TypeArguments="sd:DataRow" Name="newReportRow" />
+      <Variable x:TypeArguments="x:String" Name="lookupKey" />
+      <Variable x:TypeArguments="sd:DataRow" Name="matchedRow" />
+      <Variable x:TypeArguments="x:String" Name="cellDisplay" />
     </Sequence.Variables>
-    <Assign DisplayName="Get ResultsLedger" sap2010:WorkflowViewState.IdRef="Assign_EGDR_1">
-      <Assign.To>
-        <OutArgument x:TypeArguments="sd:DataTable">[dt_Ledger]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="sd:DataTable">[CType(in_Config("ResultsLedger"), System.Data.DataTable)]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <Assign DisplayName="Get OutputFolder" sap2010:WorkflowViewState.IdRef="Assign_EGDR_2">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:String">[outputFolder]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[in_Config("OutputFolder").ToString.Trim]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <Assign DisplayName="Get RunId" sap2010:WorkflowViewState.IdRef="Assign_EGDR_3">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:String">[runId]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("RunId"), in_Config("RunId").ToString.Trim, DateTime.Now.ToString("yyyyMMdd_HHmmss"))]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <Assign DisplayName="Build Timestamped Daily Report Path" sap2010:WorkflowViewState.IdRef="Assign_EGDR_4">
-      <Assign.To>
-        <OutArgument x:TypeArguments="x:String">[out_DailyReportPath]</OutArgument>
-      </Assign.To>
-      <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[Path.Combine(outputFolder, String.Format("RPA_InternetPriceMonitoring_Report_{0}.xlsx", runId))]</InArgument>
-      </Assign.Value>
-    </Assign>
-    <ui:InvokeCode ContinueOnError="{x:Null}" sap2010:Annotation.AnnotationText="Creates the styled daily Pricing Report workbook with dynamic currency-grouped site columns, country currency number formatting, and clear status styling for exceptions." Code="If in_dtLedger Is Nothing OrElse in_dtLedger.Rows.Count = 0 Then&#xA;    Throw New System.InvalidOperationException(&quot;Cannot generate daily report: ResultsLedger is empty.&quot;)&#xA;End If&#xA;&#xA;Dim parentDir As String = System.IO.Path.GetDirectoryName(in_TargetPath)&#xA;If Not String.IsNullOrWhiteSpace(parentDir) AndAlso Not System.IO.Directory.Exists(parentDir) Then&#xA;    System.IO.Directory.CreateDirectory(parentDir)&#xA;End If&#xA;&#xA;' Collect distinct products ordered by RowIndex&#xA;Dim products = in_dtLedger.AsEnumerable() _&#xA;    .GroupBy(Function(r) r(&quot;SKU&quot;).ToString().Trim(), StringComparer.OrdinalIgnoreCase) _&#xA;    .Select(Function(g) New With {&#xA;        .RowIndex = g.Min(Function(x) Convert.ToInt32(x(&quot;RowIndex&quot;))),&#xA;        .SKU = g.Key,&#xA;        .Item = g.First()(&quot;Item&quot;).ToString().Trim(),&#xA;        .SizeOz = g.First()(&quot;SizeOz&quot;).ToString().Trim(),&#xA;        .SizeMl = g.First()(&quot;SizeMl&quot;).ToString().Trim()&#xA;    }) _&#xA;    .OrderBy(Function(p) p.RowIndex) _&#xA;    .ToList()&#xA;&#xA;' Collect distinct sites preserving discovery/config order, grouped by CurrencyGroup&#xA;Dim siteList = in_dtLedger.AsEnumerable() _&#xA;    .GroupBy(Function(r) r(&quot;SiteCode&quot;).ToString().Trim(), StringComparer.OrdinalIgnoreCase) _&#xA;    .Select(Function(g) New With {&#xA;        .SiteCode = g.Key,&#xA;        .SiteName = g.First()(&quot;SiteName&quot;).ToString().Trim(),&#xA;        .CurrencyGroup = g.First()(&quot;CurrencyGroup&quot;).ToString().Trim(),&#xA;        .CurrencySymbol = g.First()(&quot;CurrencySymbol&quot;).ToString().Trim()&#xA;    }) _&#xA;    .ToList()&#xA;&#xA;Dim currencyGroups = siteList.Select(Function(s) s.CurrencyGroup).Distinct(StringComparer.OrdinalIgnoreCase).ToList()&#xA;&#xA;Using wb As New ClosedXML.Excel.XLWorkbook()&#xA;    Dim ws = wb.Worksheets.Add(&quot;Pricing Report&quot;)&#xA;&#xA;    ' Title &amp; Run Timestamp&#xA;    ws.Cell(1, 2).Value = &quot;Pricing Report&quot;&#xA;    ws.Cell(1, 2).Style.Font.Bold = True&#xA;    ws.Cell(1, 2).Style.Font.FontSize = 14&#xA;    ws.Cell(2, 2).Value = &quot;Generated: &quot; &amp; DateTime.Now.ToString(&quot;yyyy-MM-dd HH:mm:ss&quot;)&#xA;    ws.Cell(2, 2).Style.Font.Italic = True&#xA;    ws.Cell(2, 2).Style.Font.FontColor = ClosedXML.Excel.XLColor.DimGray&#xA;&#xA;    ' Base Product Headers (Row 5, Columns B..E)&#xA;    Dim headerBg = ClosedXML.Excel.XLColor.FromHtml(&quot;#8FAADC&quot;)&#xA;    Dim baseHeaders As String() = {&quot;SKU&quot;, &quot;Item&quot;, &quot;Oz&quot;, &quot;ml&quot;}&#xA;    For i As Integer = 0 To baseHeaders.Length - 1&#xA;        Dim cIdx As Integer = 2 + i&#xA;        ws.Cell(4, cIdx).Style.Fill.BackgroundColor = headerBg&#xA;        ws.Cell(5, cIdx).Value = baseHeaders(i)&#xA;        ws.Cell(5, cIdx).Style.Font.Bold = True&#xA;        ws.Cell(5, cIdx).Style.Fill.BackgroundColor = headerBg&#xA;        ws.Cell(5, cIdx).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;        ws.Cell(5, cIdx).Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;    Next&#xA;&#xA;    ' Map dynamic site columns grouped by CurrencyGroup (with blank spacer column between groups, matching original template)&#xA;    Dim siteColMap As New System.Collections.Generic.Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)&#xA;    Dim currentCol As Integer = 6&#xA;    For gIdx As Integer = 0 To currencyGroups.Count - 1&#xA;        Dim grp As String = currencyGroups(gIdx)&#xA;        If gIdx &gt; 0 Then currentCol += 1 ' Spacer column between currency groups&#xA;        Dim grpSites = siteList.Where(Function(s) String.Equals(s.CurrencyGroup, grp, StringComparison.OrdinalIgnoreCase)).ToList()&#xA;        Dim grpStartCol As Integer = currentCol&#xA;        For Each s In grpSites&#xA;            siteColMap(s.SiteCode) = currentCol&#xA;            ws.Cell(4, currentCol).Style.Fill.BackgroundColor = headerBg&#xA;            ws.Cell(5, currentCol).Value = s.SiteName&#xA;            ws.Cell(5, currentCol).Style.Font.Bold = True&#xA;            ws.Cell(5, currentCol).Style.Fill.BackgroundColor = headerBg&#xA;            ws.Cell(5, currentCol).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;            ws.Cell(5, currentCol).Style.Alignment.WrapText = True&#xA;            ws.Cell(5, currentCol).Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;            currentCol += 1&#xA;        Next&#xA;        Dim grpEndCol As Integer = currentCol - 1&#xA;        ws.Cell(4, grpStartCol).Value = grp&#xA;        ws.Cell(4, grpStartCol).Style.Font.Bold = True&#xA;        ws.Cell(4, grpStartCol).Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;        If grpEndCol &gt; grpStartCol Then&#xA;            ws.Range(4, grpStartCol, 4, grpEndCol).Merge()&#xA;        End If&#xA;        ws.Range(4, grpStartCol, 4, grpEndCol).Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;    Next&#xA;&#xA;    ' Lookup dictionary for fast (SKU|SiteCode) access&#xA;    Dim lookup As New System.Collections.Generic.Dictionary(Of String, System.Data.DataRow)(StringComparer.OrdinalIgnoreCase)&#xA;    For Each r As System.Data.DataRow In in_dtLedger.Rows&#xA;        lookup(r(&quot;SKU&quot;).ToString().Trim() &amp; &quot;|&quot; &amp; r(&quot;SiteCode&quot;).ToString().Trim()) = r&#xA;    Next&#xA;&#xA;    ' Write Product Rows (Row 6+)&#xA;    Dim rowNum As Integer = 6&#xA;    For Each prod In products&#xA;        ws.Cell(rowNum, 2).Value = prod.SKU&#xA;        ws.Cell(rowNum, 3).Value = prod.Item&#xA;        Dim dTmp As Double&#xA;        If Double.TryParse(prod.SizeOz, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, dTmp) Then&#xA;            ws.Cell(rowNum, 4).Value = dTmp&#xA;        Else&#xA;            ws.Cell(rowNum, 4).Value = prod.SizeOz&#xA;        End If&#xA;        If Double.TryParse(prod.SizeMl, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, dTmp) Then&#xA;            ws.Cell(rowNum, 5).Value = dTmp&#xA;        Else&#xA;            ws.Cell(rowNum, 5).Value = prod.SizeMl&#xA;        End If&#xA;        ws.Range(rowNum, 2, rowNum, 5).Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;        ws.Range(rowNum, 2, rowNum, 5).Style.Border.InsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;&#xA;        For Each s In siteList&#xA;            Dim cIdx As Integer = siteColMap(s.SiteCode)&#xA;            Dim cell = ws.Cell(rowNum, cIdx)&#xA;            Dim key As String = prod.SKU &amp; &quot;|&quot; &amp; s.SiteCode&#xA;            If lookup.ContainsKey(key) Then&#xA;                Dim r As System.Data.DataRow = lookup(key)&#xA;                Dim status As String = r(&quot;Status&quot;).ToString().Trim()&#xA;                Dim hasNum As Boolean = Convert.ToBoolean(r(&quot;HasNumericPrice&quot;))&#xA;                If String.Equals(status, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase) AndAlso hasNum Then&#xA;                    cell.Value = Convert.ToDouble(r(&quot;PriceNumeric&quot;))&#xA;                    Dim sym As String = s.CurrencySymbol.Replace(&quot;&quot;&quot;&quot;, &quot;&quot;)&#xA;                    cell.Style.NumberFormat.Format = &quot;&quot;&quot;&quot; &amp; sym &amp; &quot;&quot;&quot;#,##0.00&quot;&#xA;                    cell.Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Right&#xA;                Else&#xA;                    cell.Value = status&#xA;                    cell.Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;                    cell.Style.Font.Bold = True&#xA;                    If status.IndexOf(&quot;Out of Stock&quot;, StringComparison.OrdinalIgnoreCase) &gt;= 0 Then&#xA;                        cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#FFF2CC&quot;)&#xA;                        cell.Style.Font.FontColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#7F6000&quot;)&#xA;                    Else&#xA;                        cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#FCE4D6&quot;)&#xA;                        cell.Style.Font.FontColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#9C0006&quot;)&#xA;                    End If&#xA;                End If&#xA;            Else&#xA;                cell.Value = &quot;Not Processed&quot;&#xA;                cell.Style.Fill.BackgroundColor = ClosedXML.Excel.XLColor.FromHtml(&quot;#E7E6E6&quot;)&#xA;                cell.Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center&#xA;            End If&#xA;            cell.Style.Border.OutsideBorder = ClosedXML.Excel.XLBorderStyleValues.Thin&#xA;        Next&#xA;        rowNum += 1&#xA;    Next&#xA;&#xA;    ws.Columns().AdjustToContents()&#xA;    wb.SaveAs(in_TargetPath)&#xA;End Using" DisplayName="Build Timestamped Daily Pricing Report" sap2010:WorkflowViewState.IdRef="InvokeCode_EGDR_1">
-      <ui:InvokeCode.Arguments>
-        <InArgument x:TypeArguments="sd:DataTable" x:Key="in_dtLedger">[dt_Ledger]</InArgument>
-        <InArgument x:TypeArguments="x:String" x:Key="in_TargetPath">[out_DailyReportPath]</InArgument>
-      </ui:InvokeCode.Arguments>
-    </ui:InvokeCode>
-    <ui:LogMessage DisplayName="Log Daily Report Saved" sap2010:WorkflowViewState.IdRef="LogMessage_EGDR_1" Level="Info" Message="[String.Format(&quot;[{0}] Daily timestamped pricing report generated at: '{1}'.&quot;, in_Config(&quot;logKey&quot;).ToString, out_DailyReportPath)]" />
+    <Sequence sap2010:Annotation.AnnotationText="Retrieves ResultsLedger, OutputFolder, and RunId from Config, validates that extraction results exist, and prepares the timestamped output path." DisplayName="1. Validate Results and Resolve Output Path" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_Init">
+      <Assign DisplayName="Get ResultsLedger from Config" sap2010:WorkflowViewState.IdRef="Assign_EGDR_1">
+        <Assign.To><OutArgument x:TypeArguments="sd:DataTable">[dt_Ledger]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="sd:DataTable">[CType(in_Config("ResultsLedger"), System.Data.DataTable)]</InArgument></Assign.Value>
+      </Assign>
+      <If Condition="[dt_Ledger Is Nothing OrElse dt_Ledger.Rows.Count = 0]" DisplayName="Validate ResultsLedger Is Not Empty" sap2010:WorkflowViewState.IdRef="If_EGDR_Empty">
+        <If.Then>
+          <Throw DisplayName="Throw Empty ResultsLedger Exception" Exception="[New System.InvalidOperationException(&quot;Cannot generate daily report: ResultsLedger is empty.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_EGDR_1" />
+        </If.Then>
+        <If.Else>
+          <Sequence DisplayName="ResultsLedger Contains Data" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_NonEmpty" />
+        </If.Else>
+      </If>
+      <Assign DisplayName="Get OutputFolder Path" sap2010:WorkflowViewState.IdRef="Assign_EGDR_2">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[outputFolder]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[in_Config("OutputFolder").ToString.Trim]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Get Execution RunId" sap2010:WorkflowViewState.IdRef="Assign_EGDR_3">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[runId]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[If(in_Config.ContainsKey("RunId"), in_Config("RunId").ToString.Trim, DateTime.Now.ToString("yyyyMMdd_HHmmss"))]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Build Timestamped Daily Report Path" sap2010:WorkflowViewState.IdRef="Assign_EGDR_4">
+        <Assign.To><OutArgument x:TypeArguments="x:String">[out_DailyReportPath]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="x:String">[Path.Combine(outputFolder, String.Format("RPA_InternetPriceMonitoring_Report_{0}.xlsx", runId))]</InArgument></Assign.Value>
+      </Assign>
+      <ui:CreateDirectory ContinueOnError="{x:Null}" Output="{x:Null}" DisplayName="Ensure Daily Output Folder Exists" sap2010:WorkflowViewState.IdRef="CreateDirectory_EGDR_1" Path="[outputFolder]" />
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Extracts distinct ordered SKUs, distinct regional sites grouped by currency, and builds a fast (SKU|SiteCode) lookup dictionary." DisplayName="2. Prepare Ordered Products, Sites, and Lookup Map" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_Prep">
+      <Assign DisplayName="Collect Distinct SKUs Preserving Input Row Order" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Skus">
+        <Assign.To><OutArgument x:TypeArguments="scg:List(x:String)">[orderedSkus]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r("SKU").ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) g.Min(Function(x) Convert.ToInt32(x("RowIndex")))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Collect Distinct Regional Sites Grouped by Currency" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Sites">
+        <Assign.To><OutArgument x:TypeArguments="scg:List(x:String)">[siteCodes]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r("SiteCode").ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) If(g.First()("CurrencyGroup").ToString.Equals("USD", StringComparison.OrdinalIgnoreCase), 0, If(g.First()("CurrencyGroup").ToString.Equals("GBP", StringComparison.OrdinalIgnoreCase), 1, If(g.First()("CurrencyGroup").ToString.Equals("EURO", StringComparison.OrdinalIgnoreCase), 2, 3)))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Initialize Site Header Label Dictionary" sap2010:WorkflowViewState.IdRef="Assign_EGDR_HdrMap">
+        <Assign.To><OutArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[siteHeaderMap]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[New Dictionary(Of String, String)(StringComparer.OrdinalIgnoreCase)]</InArgument></Assign.Value>
+      </Assign>
+      <Assign DisplayName="Initialize SKU x Site Lookup Dictionary" sap2010:WorkflowViewState.IdRef="Assign_EGDR_LookMap">
+        <Assign.To><OutArgument x:TypeArguments="scg:Dictionary(x:String, sd:DataRow)">[lookupMap]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="scg:Dictionary(x:String, sd:DataRow)">[New Dictionary(Of String, System.Data.DataRow)(StringComparer.OrdinalIgnoreCase)]</InArgument></Assign.Value>
+      </Assign>
+      <ui:ForEachRow ColumnNames="{x:Null}" CurrentIndex="{x:Null}" DataTable="[dt_Ledger]" DisplayName="Populate Site Labels and Result Lookup Map" sap2010:WorkflowViewState.IdRef="ForEachRow_EGDR_Map">
+        <ui:ForEachRow.Body>
+          <ActivityAction x:TypeArguments="sd:DataRow">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="sd:DataRow" Name="r" />
+            </ActivityAction.Argument>
+            <Sequence DisplayName="Index Current Result Row" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_IdxRow">
+              <Assign DisplayName="Map SiteCode to Currency Column Header" sap2010:WorkflowViewState.IdRef="Assign_EGDR_SiteLbl">
+                <Assign.To><OutArgument x:TypeArguments="x:String">[siteHeaderMap(r("SiteCode").ToString.Trim)]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:String">[String.Format("{0} ({1})", r("SiteName").ToString.Trim, r("CurrencyCode").ToString.Trim)]</InArgument></Assign.Value>
+              </Assign>
+              <Assign DisplayName="Store Result Row in Lookup Map" sap2010:WorkflowViewState.IdRef="Assign_EGDR_StoreLook">
+                <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[lookupMap(r("SKU").ToString.Trim &amp; "|" &amp; r("SiteCode").ToString.Trim)]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[r]</InArgument></Assign.Value>
+              </Assign>
+            </Sequence>
+          </ActivityAction>
+        </ui:ForEachRow.Body>
+      </ui:ForEachRow>
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Creates the daily Pricing Report DataTable with base product columns (SKU, Item, Oz, ml) plus one dynamic column per active regional storefront." DisplayName="3. Build Daily Report DataTable Schema" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_Schema">
+      <Assign DisplayName="Create Empty DailyReport DataTable" sap2010:WorkflowViewState.IdRef="Assign_EGDR_NewDt">
+        <Assign.To><OutArgument x:TypeArguments="sd:DataTable">[dt_DailyReport]</OutArgument></Assign.To>
+        <Assign.Value><InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable("Pricing Report")]</InArgument></Assign.Value>
+      </Assign>
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SKU" DataTable="[dt_DailyReport]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_1" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Item" DataTable="[dt_DailyReport]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_2" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Oz" DataTable="[dt_DailyReport]" DisplayName="Add Oz Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_3" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="ml" DataTable="[dt_DailyReport]" DisplayName="Add ml Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_4" />
+      <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Add Dynamic Regional Site Columns" sap2010:WorkflowViewState.IdRef="ForEach_EGDR_SiteCols" Values="[siteCodes]">
+        <ui:ForEach.Body>
+          <ActivityAction x:TypeArguments="x:String">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="x:String" Name="sCode" />
+            </ActivityAction.Argument>
+            <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[siteHeaderMap(sCode)]" DataTable="[dt_DailyReport]" DisplayName="Add Regional Site Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_Dyn" />
+          </ActivityAction>
+        </ui:ForEach.Body>
+      </ui:ForEach>
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Populates one row per product in original Excel order, filling each regional site column with the currency-formatted regular price or explicit exception status." DisplayName="4. Populate Daily Pricing Rows" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_Rows">
+      <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="For Each Ordered Product SKU" sap2010:WorkflowViewState.IdRef="ForEach_EGDR_Prod" Values="[orderedSkus]">
+        <ui:ForEach.Body>
+          <ActivityAction x:TypeArguments="x:String">
+            <ActivityAction.Argument>
+              <DelegateInArgument x:TypeArguments="x:String" Name="skuKey" />
+            </ActivityAction.Argument>
+            <Sequence DisplayName="Build Single Daily Product Row" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_ProdRow">
+              <Assign DisplayName="Get Base Product Details" sap2010:WorkflowViewState.IdRef="Assign_EGDR_FirstProd">
+                <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[firstProdRow]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_Ledger.AsEnumerable().First(Function(r) String.Equals(r("SKU").ToString.Trim, skuKey, StringComparison.OrdinalIgnoreCase))]</InArgument></Assign.Value>
+              </Assign>
+              <Assign DisplayName="Create New Daily Report Row" sap2010:WorkflowViewState.IdRef="Assign_EGDR_NewRow">
+                <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[newReportRow]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_DailyReport.NewRow()]</InArgument></Assign.Value>
+              </Assign>
+              <Assign DisplayName="Set SKU Cell" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Set1">
+                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow("SKU")]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:Object">[skuKey]</InArgument></Assign.Value>
+              </Assign>
+              <Assign DisplayName="Set Item Cell" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Set2">
+                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow("Item")]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("Item").ToString.Trim]</InArgument></Assign.Value>
+              </Assign>
+              <Assign DisplayName="Set Oz Cell" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Set3">
+                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow("Oz")]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("SizeOz").ToString.Trim]</InArgument></Assign.Value>
+              </Assign>
+              <Assign DisplayName="Set ml Cell" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Set4">
+                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow("ml")]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("SizeMl").ToString.Trim]</InArgument></Assign.Value>
+              </Assign>
+              <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Fill Price or Status for Each Regional Site" sap2010:WorkflowViewState.IdRef="ForEach_EGDR_SiteVals" Values="[siteCodes]">
+                <ui:ForEach.Body>
+                  <ActivityAction x:TypeArguments="x:String">
+                    <ActivityAction.Argument>
+                      <DelegateInArgument x:TypeArguments="x:String" Name="sCode" />
+                    </ActivityAction.Argument>
+                    <Sequence DisplayName="Resolve Site Cell Value" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_Cell">
+                      <Assign DisplayName="Build Lookup Key" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Key">
+                        <Assign.To><OutArgument x:TypeArguments="x:String">[lookupKey]</OutArgument></Assign.To>
+                        <Assign.Value><InArgument x:TypeArguments="x:String">[skuKey &amp; "|" &amp; sCode]</InArgument></Assign.Value>
+                      </Assign>
+                      <If Condition="[lookupMap.ContainsKey(lookupKey)]" DisplayName="If Extraction Outcome Recorded" sap2010:WorkflowViewState.IdRef="If_EGDR_HasKey">
+                        <If.Then>
+                          <Sequence DisplayName="Format Price or Exception Status" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_FmtVal">
+                            <Assign DisplayName="Get Matched Result Row" sap2010:WorkflowViewState.IdRef="Assign_EGDR_GetMatch">
+                              <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[matchedRow]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[lookupMap(lookupKey)]</InArgument></Assign.Value>
+                            </Assign>
+                            <Assign DisplayName="Resolve Formatted Currency Price or Status" sap2010:WorkflowViewState.IdRef="Assign_EGDR_CellTxt">
+                              <Assign.To><OutArgument x:TypeArguments="x:String">[cellDisplay]</OutArgument></Assign.To>
+                              <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.Equals(matchedRow("Status").ToString.Trim, "Success", StringComparison.OrdinalIgnoreCase) AndAlso Convert.ToBoolean(matchedRow("HasNumericPrice")), matchedRow("FormattedPrice").ToString.Trim, matchedRow("Status").ToString.Trim)]</InArgument></Assign.Value>
+                            </Assign>
+                          </Sequence>
+                        </If.Then>
+                        <If.Else>
+                          <Assign DisplayName="Set Not Processed Status" sap2010:WorkflowViewState.IdRef="Assign_EGDR_NotProc">
+                            <Assign.To><OutArgument x:TypeArguments="x:String">[cellDisplay]</OutArgument></Assign.To>
+                            <Assign.Value><InArgument x:TypeArguments="x:String">Not Processed</InArgument></Assign.Value>
+                          </Assign>
+                        </If.Else>
+                      </If>
+                      <Assign DisplayName="Assign Site Value to Row" sap2010:WorkflowViewState.IdRef="Assign_EGDR_SetSite">
+                        <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow(siteHeaderMap(sCode))]</OutArgument></Assign.To>
+                        <Assign.Value><InArgument x:TypeArguments="x:Object">[cellDisplay]</InArgument></Assign.Value>
+                      </Assign>
+                    </Sequence>
+                  </ActivityAction>
+                </ui:ForEach.Body>
+              </ui:ForEach>
+              <ui:AddDataRow ArrayRow="{x:Null}" DataRow="[newReportRow]" DataTable="[dt_DailyReport]" DisplayName="Add Completed Row to Daily Report DataTable" sap2010:WorkflowViewState.IdRef="AddDataRow_EGDR_1" />
+            </Sequence>
+          </ActivityAction>
+        </ui:ForEach.Body>
+      </ui:ForEach>
+    </Sequence>
+    <Sequence sap2010:Annotation.AnnotationText="Writes the daily pricing DataTable to the timestamped Excel workbook using native UiPath Workbook WriteRange." DisplayName="5. Write Daily Pricing Report Workbook" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_Write">
+      <ui:WriteRange AddHeaders="True" DataTable="[dt_DailyReport]" DisplayName="Write Pricing Report Sheet via Workbook WriteRange" sap2010:WorkflowViewState.IdRef="WriteRange_EGDR_1" SheetName="Pricing Report" StartingCell="A1" WorkbookPath="[out_DailyReportPath]" />
+      <ui:LogMessage DisplayName="Log Daily Report Saved" sap2010:WorkflowViewState.IdRef="LogMessage_EGDR_1" Level="Info" Message="[String.Format(&quot;[{0}] Daily timestamped pricing report generated at: '{1}'.&quot;, in_Config(&quot;logKey&quot;).ToString, out_DailyReportPath)]" />
+    </Sequence>
   </Sequence>
 </Activity>
