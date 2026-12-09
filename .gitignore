@@ -5,9 +5,8 @@
 .entities/
 .objects/
 .project/
-.settings/Debug/
-.settings/Design/
-.settings/Release/
+.settings/
+**/.settings/
 **/Exceptions_Screenshots/*.png
 **/Exceptions_Screenshots/*.jpg
 **/Data/Temp/*

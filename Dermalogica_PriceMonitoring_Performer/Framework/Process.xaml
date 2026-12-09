@@ -38,6 +38,9 @@
       <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
       <AssemblyReference>UiPath.System.Activities</AssemblyReference>
       <AssemblyReference>UiPath.Workflow</AssemblyReference>
+      <AssemblyReference>UiPath.UiAutomation.Activities</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
     </sco:Collection>
   </TextExpression.ReferencesForImplementation>
   <Sequence sap2010:Annotation.AnnotationText="Processes a single Product x Site Queue Item: extracts regular price and stock status via Shopify_GetProductPrice, records the outcome into ResultsLedger (for daily &amp; consolidated reports), and throws BusinessRuleException for non-Success business outcomes (Out of Stock, Not Found, Size Not Available, Invalid Price) or rethrows SystemException for transient/site failures." DisplayName="Process" sap2010:WorkflowViewState.IdRef="Sequence_PROCP_1">
@@ -60,6 +63,11 @@
       <Variable x:TypeArguments="x:String" Name="errorReason" />
       <Variable x:TypeArguments="x:String" Name="matchedHandle" />
     </Sequence.Variables>
+    <sap:WorkflowViewStateService.ViewState>
+      <scg:Dictionary x:TypeArguments="x:String, x:Object">
+        <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+      </scg:Dictionary>
+    </sap:WorkflowViewStateService.ViewState>
     <If Condition="[in_TransactionItem Is Nothing OrElse in_TransactionItem.SpecificContent Is Nothing]" DisplayName="Validate QueueItem Payload Exists" sap2010:WorkflowViewState.IdRef="If_PROCP_0">
       <If.Then>
         <Throw DisplayName="Throw Empty QueueItem BRE" Exception="[New UiPath.Core.BusinessRuleException(&quot;QueueItem or SpecificContent is null.&quot;)]" sap2010:WorkflowViewState.IdRef="Throw_PROCP_0" />
@@ -170,7 +178,7 @@
               <TryCatch DisplayName="Try Extract Regular Price and Record Outcome" sap2010:WorkflowViewState.IdRef="TryCatch_PROCP_1">
                 <TryCatch.Try>
                   <Sequence DisplayName="Extract and Record Price" sap2010:WorkflowViewState.IdRef="Sequence_PROCP_3">
-                    <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Shopify_GetProductPrice" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PROCP_1" UnSafe="False" WorkflowFileName="Workflows\Shopify_GetProductPrice.xaml">
+                    <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" DisplayName="Invoke Shopify_GetProductPrice" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PROCP_1" UnSafe="False" WorkflowFileName="Workflows\Shopify_GetProductPrice.xaml">
                       <ui:InvokeWorkflowFile.Arguments>
                         <InArgument x:TypeArguments="x:String" x:Key="in_SKU">[sku]</InArgument>
                         <InArgument x:TypeArguments="x:String" x:Key="in_Item">[itemName]</InArgument>
@@ -188,7 +196,7 @@
                         <OutArgument x:TypeArguments="x:String" x:Key="out_MatchedHandle">[matchedHandle]</OutArgument>
                       </ui:InvokeWorkflowFile.Arguments>
                     </ui:InvokeWorkflowFile>
-                    <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Invoke Performer_RecordResult" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PROCP_2" UnSafe="False" WorkflowFileName="Workflows\Performer_RecordResult.xaml">
+                    <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" DisplayName="Invoke Performer_RecordResult" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PROCP_2" UnSafe="False" WorkflowFileName="Workflows\Performer_RecordResult.xaml">
                       <ui:InvokeWorkflowFile.Arguments>
                         <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
                         <InArgument x:TypeArguments="x:Int32" x:Key="in_RowIndex">[rowIndex]</InArgument>
@@ -235,7 +243,7 @@
                         <DelegateInArgument x:TypeArguments="s:Exception" Name="sysEx" />
                       </ActivityAction.Argument>
                       <Sequence DisplayName="Record Site Error and Rethrow SystemException" sap2010:WorkflowViewState.IdRef="Sequence_PROCP_5">
-                        <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" ContinueOnError="{x:Null}" DisplayName="Record Site Error in ResultsLedger" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PROCP_3" UnSafe="False" WorkflowFileName="Workflows\Performer_RecordResult.xaml">
+                        <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" DisplayName="Record Site Error in ResultsLedger" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_PROCP_3" UnSafe="False" WorkflowFileName="Workflows\Performer_RecordResult.xaml">
                           <ui:InvokeWorkflowFile.Arguments>
                             <InArgument x:TypeArguments="scg:Dictionary(x:String, x:Object)" x:Key="in_Config">[in_Config]</InArgument>
                             <InArgument x:TypeArguments="x:Int32" x:Key="in_RowIndex">[rowIndex]</InArgument>

@@ -2,7 +2,7 @@
   "Settings": {
     "ProcessName": "Dermalogica_PriceMonitoring_Dispatcher",
     "logF_BusinessProcessName": "Dermalogica_InternetPriceMonitoring_Dispatcher",
-    "OrchestratorFolderPath": "Shared",
+    "OrchestratorFolderPath": "Dermalogica",
     "UseOrchestratorAssets": true,
     "SkipQueueUpload": false,
     "AssetName_QueueName": "Dermalogica_QueueName",
@@ -14,9 +14,9 @@
     "DefaultInputReportPath": "Data\\Input\\RPA_InternetPriceMonitoring_Report.xlsx",
     "DefaultSitesConfigPath": "Data\\SitesConfig.json",
     "DefaultAlertRecipients": "Alejandro.Lupian@accelirate.com",
-    "DefaultEnableEmail": false,
+    "DefaultEnableEmail": true,
     "InputSheetName": "Pricing Report",
-    "OutlookAccount": "",
+    "OutlookAccount": "Alejandro.Lupian@accelirate.com",
     "AlertEmailSubjectPrefix": "[Dermalogica Price Monitoring - Dispatcher ALERT]"
   },
   "Constants": {
