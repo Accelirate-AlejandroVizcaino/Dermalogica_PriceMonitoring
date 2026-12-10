@@ -66,7 +66,7 @@
         <OutArgument x:TypeArguments="x:Int32">[rowIndex]</OutArgument>
       </Assign.To>
       <Assign.Value>
-        <InArgument x:TypeArguments="x:Int32">[Convert.ToInt32(productJson("RowIndex"))]</InArgument>
+        <InArgument x:TypeArguments="x:Int32">[Convert.ToInt32(productJson(in_Config("Col_RowIndex").ToString))]</InArgument>
       </Assign.Value>
     </Assign>
     <Assign DisplayName="Extract SKU" sap2010:WorkflowViewState.IdRef="Assign_PROC_3">
@@ -74,7 +74,7 @@
         <OutArgument x:TypeArguments="x:String">[sku]</OutArgument>
       </Assign.To>
       <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[If(productJson("SKU"), "").ToString.Trim]</InArgument>
+        <InArgument x:TypeArguments="x:String">[If(productJson(in_Config("Col_SKU").ToString), "").ToString.Trim]</InArgument>
       </Assign.Value>
     </Assign>
     <Assign DisplayName="Extract Item Name" sap2010:WorkflowViewState.IdRef="Assign_PROC_4">
@@ -82,7 +82,7 @@
         <OutArgument x:TypeArguments="x:String">[itemName]</OutArgument>
       </Assign.To>
       <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[If(productJson("Item"), "").ToString.Trim]</InArgument>
+        <InArgument x:TypeArguments="x:String">[If(productJson(in_Config("Col_Item").ToString), "").ToString.Trim]</InArgument>
       </Assign.Value>
     </Assign>
     <Assign DisplayName="Extract SizeOz" sap2010:WorkflowViewState.IdRef="Assign_PROC_5">
@@ -90,7 +90,7 @@
         <OutArgument x:TypeArguments="x:String">[sizeOz]</OutArgument>
       </Assign.To>
       <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[If(productJson("Oz"), "").ToString.Trim]</InArgument>
+        <InArgument x:TypeArguments="x:String">[If(productJson(in_Config("Col_Oz").ToString), "").ToString.Trim]</InArgument>
       </Assign.Value>
     </Assign>
     <Assign DisplayName="Extract SizeMl" sap2010:WorkflowViewState.IdRef="Assign_PROC_6">
@@ -98,7 +98,7 @@
         <OutArgument x:TypeArguments="x:String">[sizeMl]</OutArgument>
       </Assign.To>
       <Assign.Value>
-        <InArgument x:TypeArguments="x:String">[If(productJson("ml"), "").ToString.Trim]</InArgument>
+        <InArgument x:TypeArguments="x:String">[If(productJson(in_Config("Col_Ml").ToString), "").ToString.Trim]</InArgument>
       </Assign.Value>
     </Assign>
     <If Condition="[String.IsNullOrWhiteSpace(sku) OrElse String.IsNullOrWhiteSpace(itemName) OrElse (String.IsNullOrWhiteSpace(sizeOz) AndAlso String.IsNullOrWhiteSpace(sizeMl))]" DisplayName="Validate Mandatory Product Fields" sap2010:WorkflowViewState.IdRef="If_PROC_1">

@@ -675,7 +675,7 @@
                   <Sequence DisplayName="Set Not Found or Size Not Available Outcome" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_NF">
                     <Assign DisplayName="Assign Missing Status" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NFSt">
                       <Assign.To><OutArgument x:TypeArguments="x:String">[out_Status]</OutArgument></Assign.To>
-                      <Assign.Value><InArgument x:TypeArguments="x:String">[If(matchedProductByName, "Size Not Available", "Not Found")]</InArgument></Assign.Value>
+                      <Assign.Value><InArgument x:TypeArguments="x:String">[If(matchedProductByName, in_Config("Status_SizeNotAvailable").ToString, in_Config("Status_NotFound").ToString)]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Assign Detailed Missing Reason" sap2010:WorkflowViewState.IdRef="Assign_SGPP_NFRsn">
                       <Assign.To><OutArgument x:TypeArguments="x:String">[out_ErrorReason]</OutArgument></Assign.To>
@@ -710,7 +710,7 @@
                         <Sequence DisplayName="Set Out of Stock Outcome" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_OOS">
                           <Assign DisplayName="Set Status to Out of Stock" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OOSSt">
                             <Assign.To><OutArgument x:TypeArguments="x:String">[out_Status]</OutArgument></Assign.To>
-                            <Assign.Value><InArgument x:TypeArguments="x:String">Out of Stock</InArgument></Assign.Value>
+                            <Assign.Value><InArgument x:TypeArguments="x:String">[in_Config("Status_OutOfStock").ToString]</InArgument></Assign.Value>
                           </Assign>
                           <Assign DisplayName="Set Zero Price for Out of Stock" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OOSP">
                             <Assign.To><OutArgument x:TypeArguments="x:Double">[out_PriceNumeric]</OutArgument></Assign.To>
@@ -753,7 +753,7 @@
                               <Sequence DisplayName="Set Invalid Price Outcome" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_InvP">
                                 <Assign DisplayName="Set Status to Invalid Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_InvSt">
                                   <Assign.To><OutArgument x:TypeArguments="x:String">[out_Status]</OutArgument></Assign.To>
-                                  <Assign.Value><InArgument x:TypeArguments="x:String">Invalid Price</InArgument></Assign.Value>
+                                  <Assign.Value><InArgument x:TypeArguments="x:String">[in_Config("Status_InvalidPrice").ToString]</InArgument></Assign.Value>
                                 </Assign>
                                 <Assign DisplayName="Set Zero Numeric Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_InvN">
                                   <Assign.To><OutArgument x:TypeArguments="x:Double">[out_PriceNumeric]</OutArgument></Assign.To>
@@ -773,7 +773,7 @@
                               <Sequence DisplayName="Set Success Price Outputs" sap2010:WorkflowViewState.IdRef="Sequence_SGPP_Succ">
                                 <Assign DisplayName="Set Status to Success" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OkSt">
                                   <Assign.To><OutArgument x:TypeArguments="x:String">[out_Status]</OutArgument></Assign.To>
-                                  <Assign.Value><InArgument x:TypeArguments="x:String">Success</InArgument></Assign.Value>
+                                  <Assign.Value><InArgument x:TypeArguments="x:String">[in_Config("Status_Success").ToString]</InArgument></Assign.Value>
                                 </Assign>
                                 <Assign DisplayName="Assign Numeric Regular Price" sap2010:WorkflowViewState.IdRef="Assign_SGPP_OkN">
                                   <Assign.To><OutArgument x:TypeArguments="x:Double">[out_PriceNumeric]</OutArgument></Assign.To>
@@ -804,6 +804,6 @@
         <ActivityFunc x:TypeArguments="x:Boolean" />
       </ui:RetryScope.Condition>
     </ui:RetryScope>
-    <ui:LogMessage DisplayName="Log Extraction Result" sap2010:WorkflowViewState.IdRef="LogMessage_SGPP_1" Level="[If(String.Equals(out_Status, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase), UiPath.Core.Activities.LogLevel.Info, UiPath.Core.Activities.LogLevel.Warn)]" Message="[String.Format(&quot;[{0}] {1} | SKU={2} ({3}) | Status={4} | Price={5} | Handle={6} {7}&quot;, in_Config(&quot;logKey&quot;).ToString, in_SiteName, in_SKU, in_Item, out_Status, out_FormattedPrice, out_MatchedHandle, out_ErrorReason)]" />
+    <ui:LogMessage DisplayName="Log Extraction Result" sap2010:WorkflowViewState.IdRef="LogMessage_SGPP_1" Level="[If(String.Equals(out_Status, in_Config(&quot;Status_Success&quot;).ToString, StringComparison.OrdinalIgnoreCase), UiPath.Core.Activities.LogLevel.Info, UiPath.Core.Activities.LogLevel.Warn)]" Message="[String.Format(&quot;[{0}] {1} | SKU={2} ({3}) | Status={4} | Price={5} | Handle={6} {7}&quot;, in_Config(&quot;logKey&quot;).ToString, in_SiteName, in_SKU, in_Item, out_Status, out_FormattedPrice, out_MatchedHandle, out_ErrorReason)]" />
   </Sequence>
 </Activity>

@@ -104,16 +104,16 @@
           <OutArgument x:TypeArguments="sd:DataTable">[dt_Sites]</OutArgument>
         </Assign.To>
         <Assign.Value>
-          <InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable("ActiveSites")]</InArgument>
+          <InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable(io_Config("TableName_ActiveSites").ToString)]</InArgument>
         </Assign.Value>
       </Assign>
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SiteCode" DataTable="[dt_Sites]" DisplayName="Add SiteCode Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_1" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SiteName" DataTable="[dt_Sites]" DisplayName="Add SiteName Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_2" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="CurrencyGroup" DataTable="[dt_Sites]" DisplayName="Add CurrencyGroup Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_3" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="CurrencyCode" DataTable="[dt_Sites]" DisplayName="Add CurrencyCode Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_4" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="CurrencySymbol" DataTable="[dt_Sites]" DisplayName="Add CurrencySymbol Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_5" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="UnitType" DataTable="[dt_Sites]" DisplayName="Add UnitType Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_6" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="BaseUrl" DataTable="[dt_Sites]" DisplayName="Add BaseUrl Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_7" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[io_Config(&quot;Col_SiteCode&quot;).ToString]" DataTable="[dt_Sites]" DisplayName="Add SiteCode Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_1" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[io_Config(&quot;Col_SiteName&quot;).ToString]" DataTable="[dt_Sites]" DisplayName="Add SiteName Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_2" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[io_Config(&quot;Col_CurrencyGroup&quot;).ToString]" DataTable="[dt_Sites]" DisplayName="Add CurrencyGroup Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_3" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[io_Config(&quot;Col_CurrencyCode&quot;).ToString]" DataTable="[dt_Sites]" DisplayName="Add CurrencyCode Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_4" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[io_Config(&quot;Col_CurrencySymbol&quot;).ToString]" DataTable="[dt_Sites]" DisplayName="Add CurrencySymbol Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_5" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[io_Config(&quot;Col_UnitType&quot;).ToString]" DataTable="[dt_Sites]" DisplayName="Add UnitType Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_6" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[io_Config(&quot;Col_BaseUrl&quot;).ToString]" DataTable="[dt_Sites]" DisplayName="Add BaseUrl Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_CLSC_7" />
       <Assign DisplayName="Initialize Duplicate SiteCode Tracker" sap2010:WorkflowViewState.IdRef="Assign_CLSC_Seen">
         <Assign.To>
           <OutArgument x:TypeArguments="scg:HashSet(x:String)">[seenCodes]</OutArgument>
@@ -152,7 +152,7 @@
                   <OutArgument x:TypeArguments="x:Boolean">[isEnabled]</OutArgument>
                 </Assign.To>
                 <Assign.Value>
-                  <InArgument x:TypeArguments="x:Boolean">[If(siteObj("Enabled") Is Nothing, True, Convert.ToBoolean(siteObj("Enabled").ToString))]</InArgument>
+                  <InArgument x:TypeArguments="x:Boolean">[If(siteObj(io_Config("JsonKey_Enabled").ToString) Is Nothing, True, Convert.ToBoolean(siteObj(io_Config("JsonKey_Enabled").ToString).ToString))]</InArgument>
                 </Assign.Value>
               </Assign>
               <If Condition="[isEnabled]" DisplayName="If Site Is Enabled" sap2010:WorkflowViewState.IdRef="If_CLSC_Enabled">
@@ -163,7 +163,7 @@
                         <OutArgument x:TypeArguments="x:String">[siteCode]</OutArgument>
                       </Assign.To>
                       <Assign.Value>
-                        <InArgument x:TypeArguments="x:String">[If(siteObj("SiteCode"), "").ToString.Trim.ToUpperInvariant]</InArgument>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj(io_Config("Col_SiteCode").ToString), "").ToString.Trim.ToUpperInvariant]</InArgument>
                       </Assign.Value>
                     </Assign>
                     <Assign DisplayName="Extract SiteName" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F2">
@@ -171,7 +171,7 @@
                         <OutArgument x:TypeArguments="x:String">[siteName]</OutArgument>
                       </Assign.To>
                       <Assign.Value>
-                        <InArgument x:TypeArguments="x:String">[If(siteObj("SiteName"), "").ToString.Trim]</InArgument>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj(io_Config("Col_SiteName").ToString), "").ToString.Trim]</InArgument>
                       </Assign.Value>
                     </Assign>
                     <Assign DisplayName="Extract CurrencyGroup" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F3">
@@ -179,7 +179,7 @@
                         <OutArgument x:TypeArguments="x:String">[currencyGroup]</OutArgument>
                       </Assign.To>
                       <Assign.Value>
-                        <InArgument x:TypeArguments="x:String">[If(siteObj("CurrencyGroup"), "OTHER").ToString.Trim.ToUpperInvariant]</InArgument>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj(io_Config("Col_CurrencyGroup").ToString), io_Config("DefaultCurrencyGroup").ToString).ToString.Trim.ToUpperInvariant]</InArgument>
                       </Assign.Value>
                     </Assign>
                     <Assign DisplayName="Extract CurrencyCode" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F4">
@@ -187,7 +187,7 @@
                         <OutArgument x:TypeArguments="x:String">[currencyCode]</OutArgument>
                       </Assign.To>
                       <Assign.Value>
-                        <InArgument x:TypeArguments="x:String">[If(siteObj("CurrencyCode"), "USD").ToString.Trim.ToUpperInvariant]</InArgument>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj(io_Config("Col_CurrencyCode").ToString), io_Config("DefaultCurrencyCode").ToString).ToString.Trim.ToUpperInvariant]</InArgument>
                       </Assign.Value>
                     </Assign>
                     <Assign DisplayName="Extract CurrencySymbol" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F5">
@@ -195,7 +195,7 @@
                         <OutArgument x:TypeArguments="x:String">[currencySymbol]</OutArgument>
                       </Assign.To>
                       <Assign.Value>
-                        <InArgument x:TypeArguments="x:String">[If(siteObj("CurrencySymbol"), "$").ToString.Trim]</InArgument>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj(io_Config("Col_CurrencySymbol").ToString), io_Config("DefaultCurrencySymbol").ToString).ToString.Trim]</InArgument>
                       </Assign.Value>
                     </Assign>
                     <Assign DisplayName="Extract UnitType" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F6">
@@ -203,7 +203,7 @@
                         <OutArgument x:TypeArguments="x:String">[unitType]</OutArgument>
                       </Assign.To>
                       <Assign.Value>
-                        <InArgument x:TypeArguments="x:String">[If(siteObj("UnitType"), "ml").ToString.Trim]</InArgument>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj(io_Config("Col_UnitType").ToString), io_Config("DefaultUnitType").ToString).ToString.Trim]</InArgument>
                       </Assign.Value>
                     </Assign>
                     <Assign DisplayName="Extract and Normalize BaseUrl" sap2010:WorkflowViewState.IdRef="Assign_CLSC_F7">
@@ -211,7 +211,7 @@
                         <OutArgument x:TypeArguments="x:String">[baseUrl]</OutArgument>
                       </Assign.To>
                       <Assign.Value>
-                        <InArgument x:TypeArguments="x:String">[If(siteObj("BaseUrl"), "").ToString.Trim.TrimEnd("/"c)]</InArgument>
+                        <InArgument x:TypeArguments="x:String">[If(siteObj(io_Config("Col_BaseUrl").ToString), "").ToString.Trim.TrimEnd("/"c)]</InArgument>
                       </Assign.Value>
                     </Assign>
                     <If Condition="[String.IsNullOrWhiteSpace(siteCode) OrElse String.IsNullOrWhiteSpace(siteName) OrElse String.IsNullOrWhiteSpace(baseUrl)]" DisplayName="Validate Mandatory Site Fields" sap2010:WorkflowViewState.IdRef="If_CLSC_Mand">
@@ -276,7 +276,7 @@
           <InArgument x:TypeArguments="x:Object">[dt_Sites]</InArgument>
         </Assign.Value>
       </Assign>
-      <ui:LogMessage DisplayName="Log Active Sites Count" sap2010:WorkflowViewState.IdRef="LogMessage_CLSC_3" Level="Info" Message="[String.Format(&quot;[{0}] Validated {1} active Dermalogica regional site(s): {2}.&quot;, io_Config(&quot;logKey&quot;).ToString, dt_Sites.Rows.Count.ToString, String.Join(&quot;, &quot;, dt_Sites.AsEnumerable().Select(Function(r) r(&quot;SiteCode&quot;).ToString &amp; &quot; (&quot; &amp; r(&quot;BaseUrl&quot;).ToString &amp; &quot;)&quot;)))]" />
+      <ui:LogMessage DisplayName="Log Active Sites Count" sap2010:WorkflowViewState.IdRef="LogMessage_CLSC_3" Level="Info" Message="[String.Format(&quot;[{0}] Validated {1} active Dermalogica regional site(s): {2}.&quot;, io_Config(&quot;logKey&quot;).ToString, dt_Sites.Rows.Count.ToString, String.Join(&quot;, &quot;, dt_Sites.AsEnumerable().Select(Function(r) r(io_Config(&quot;Col_SiteCode&quot;).ToString).ToString &amp; &quot; (&quot; &amp; r(io_Config(&quot;Col_BaseUrl&quot;).ToString).ToString &amp; &quot;)&quot;)))]" />
     </Sequence>
   </Sequence>
 </Activity>

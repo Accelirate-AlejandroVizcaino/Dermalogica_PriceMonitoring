@@ -38,6 +38,9 @@
       <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
       <AssemblyReference>UiPath.System.Activities</AssemblyReference>
       <AssemblyReference>UiPath.Workflow</AssemblyReference>
+      <AssemblyReference>UiPath.UiAutomation.Activities</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
     </sco:Collection>
   </TextExpression.ReferencesForImplementation>
   <Sequence sap2010:Annotation.AnnotationText="Loads Dermalogica Dispatcher Orchestrator Assets (QueueName, InputReportPath, SitesConfigJson, AlertRecipients, EnableEmail) with RetryScope protection and safe fallback to local Config.json defaults." DisplayName="LoadOrchestratorAssets" sap2010:WorkflowViewState.IdRef="Sequence_LOA_1">
@@ -50,6 +53,11 @@
       <Variable x:TypeArguments="x:Boolean" Name="boolAssetValue" />
       <Variable x:TypeArguments="scg:Dictionary(x:String, s:Tuple(x:String, x:String))" Name="assetMap" />
     </Sequence.Variables>
+    <sap:WorkflowViewStateService.ViewState>
+      <scg:Dictionary x:TypeArguments="x:String, x:Object">
+        <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+      </scg:Dictionary>
+    </sap:WorkflowViewStateService.ViewState>
     <If Condition="[Not io_Config.ContainsKey(&quot;RunId&quot;) OrElse String.IsNullOrWhiteSpace(io_Config(&quot;RunId&quot;).ToString)]" DisplayName="Initialize Execution Metadata (RunId, RunDate)" sap2010:WorkflowViewState.IdRef="If_LOA_Meta">
       <If.Then>
         <Sequence DisplayName="Set Run Metadata" sap2010:WorkflowViewState.IdRef="Sequence_LOA_Meta">
@@ -134,7 +142,7 @@
               <If.Then>
                 <TryCatch DisplayName="Try Get Text Asset" sap2010:WorkflowViewState.IdRef="TryCatch_LOA_1">
                   <TryCatch.Try>
-                    <ui:RetryScope DisplayName="Retry GetRobotAsset" sap2010:WorkflowViewState.IdRef="RetryScope_LOA_1" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
+                    <ui:RetryScope LogRetriedExceptions="{x:Null}" RetriedExceptionsLogLevel="{x:Null}" DisplayName="Retry GetRobotAsset" sap2010:WorkflowViewState.IdRef="RetryScope_LOA_1" NumberOfRetries="[maxRetries]" RetryInterval="[retryInterval]">
                       <ui:RetryScope.ActivityBody>
                         <ActivityAction>
                           <ui:GetRobotAsset TimeoutMS="{x:Null}" AssetName="[entry.Value.Item1]" CacheStrategy="None" DisplayName="Get Orchestrator Text Asset" FolderPath="[folderPath]" sap2010:WorkflowViewState.IdRef="GetRobotAsset_LOA_1">

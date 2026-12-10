@@ -151,13 +151,13 @@
                 <OutArgument x:TypeArguments="x:String">[queueReference]</OutArgument>
               </Assign.To>
               <Assign.Value>
-                <InArgument x:TypeArguments="x:String">[String.Format("{0}_{1}_{2}", runDate.Replace("-", ""), in_SKU.Trim, siteRow("SiteCode").ToString.Trim)]</InArgument>
+                <InArgument x:TypeArguments="x:String">[String.Format("{0}_{1}_{2}", runDate.Replace("-", ""), in_SKU.Trim, siteRow(in_Config("Col_SiteCode").ToString).ToString.Trim)]</InArgument>
               </Assign.Value>
             </Assign>
             <If Condition="[skipQueueUpload]" DisplayName="If SkipQueueUpload Enabled (Dry-Run Mode)" sap2010:WorkflowViewState.IdRef="If_QEPS_1">
               <If.Then>
                 <Sequence DisplayName="Log Simulated Enqueue" sap2010:WorkflowViewState.IdRef="Sequence_QEPS_3">
-                  <ui:LogMessage DisplayName="Log Dry-Run Queue Item" sap2010:WorkflowViewState.IdRef="LogMessage_QEPS_1" Level="Info" Message="[String.Format(&quot;[{0}] SkipQueueUpload=True. Simulated QueueItem Reference='{1}' | Item='{2}' | Site='{3}' ({4}).&quot;, in_Config(&quot;logKey&quot;).ToString, queueReference, in_Item, siteRow(&quot;SiteName&quot;).ToString, siteRow(&quot;BaseUrl&quot;).ToString)]" />
+                  <ui:LogMessage DisplayName="Log Dry-Run Queue Item" sap2010:WorkflowViewState.IdRef="LogMessage_QEPS_1" Level="Info" Message="[String.Format(&quot;[{0}] SkipQueueUpload=True. Simulated QueueItem Reference='{1}' | Item='{2}' | Site='{3}' ({4}).&quot;, in_Config(&quot;logKey&quot;).ToString, queueReference, in_Item, siteRow(in_Config(&quot;Col_SiteName&quot;).ToString).ToString, siteRow(in_Config(&quot;Col_BaseUrl&quot;).ToString).ToString)]" />
                   <Assign DisplayName="Increment out_ItemsAdded (DryRun)" sap2010:WorkflowViewState.IdRef="Assign_QEPS_11">
                     <Assign.To>
                       <OutArgument x:TypeArguments="x:Int32">[out_ItemsAdded]</OutArgument>
@@ -198,13 +198,13 @@
                                   <InArgument x:TypeArguments="x:String" x:Key="Item">[in_Item.Trim]</InArgument>
                                   <InArgument x:TypeArguments="x:String" x:Key="SizeOz">[in_SizeOz.Trim]</InArgument>
                                   <InArgument x:TypeArguments="x:String" x:Key="SizeMl">[in_SizeMl.Trim]</InArgument>
-                                  <InArgument x:TypeArguments="x:String" x:Key="SiteCode">[siteRow("SiteCode").ToString.Trim]</InArgument>
-                                  <InArgument x:TypeArguments="x:String" x:Key="SiteName">[siteRow("SiteName").ToString.Trim]</InArgument>
-                                  <InArgument x:TypeArguments="x:String" x:Key="CurrencyGroup">[siteRow("CurrencyGroup").ToString.Trim]</InArgument>
-                                  <InArgument x:TypeArguments="x:String" x:Key="CurrencyCode">[siteRow("CurrencyCode").ToString.Trim]</InArgument>
-                                  <InArgument x:TypeArguments="x:String" x:Key="CurrencySymbol">[siteRow("CurrencySymbol").ToString.Trim]</InArgument>
-                                  <InArgument x:TypeArguments="x:String" x:Key="UnitType">[siteRow("UnitType").ToString.Trim]</InArgument>
-                                  <InArgument x:TypeArguments="x:String" x:Key="SiteUrl">[siteRow("BaseUrl").ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="SiteCode">[siteRow(in_Config("Col_SiteCode").ToString).ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="SiteName">[siteRow(in_Config("Col_SiteName").ToString).ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="CurrencyGroup">[siteRow(in_Config("Col_CurrencyGroup").ToString).ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="CurrencyCode">[siteRow(in_Config("Col_CurrencyCode").ToString).ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="CurrencySymbol">[siteRow(in_Config("Col_CurrencySymbol").ToString).ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="UnitType">[siteRow(in_Config("Col_UnitType").ToString).ToString.Trim]</InArgument>
+                                  <InArgument x:TypeArguments="x:String" x:Key="SiteUrl">[siteRow(in_Config("Col_BaseUrl").ToString).ToString.Trim]</InArgument>
                                   <InArgument x:TypeArguments="x:String" x:Key="DispatcherLogKey">[in_Config("logKey").ToString]</InArgument>
                                 </ui:AddQueueItem.ItemInformation>
                               </ui:AddQueueItem>
@@ -222,7 +222,7 @@
                             <InArgument x:TypeArguments="x:Int32">[out_ItemsAdded + 1]</InArgument>
                           </Assign.Value>
                         </Assign>
-                        <ui:LogMessage DisplayName="Log Item Enqueued" sap2010:WorkflowViewState.IdRef="LogMessage_QEPS_3" Level="Info" Message="[String.Format(&quot;[{0}] Enqueued Reference='{1}' | SKU='{2}' ({3}) | Site='{4}'.&quot;, in_Config(&quot;logKey&quot;).ToString, queueReference, in_SKU, in_Item, siteRow(&quot;SiteCode&quot;).ToString)]" />
+                        <ui:LogMessage DisplayName="Log Item Enqueued" sap2010:WorkflowViewState.IdRef="LogMessage_QEPS_3" Level="Info" Message="[String.Format(&quot;[{0}] Enqueued Reference='{1}' | SKU='{2}' ({3}) | Site='{4}'.&quot;, in_Config(&quot;logKey&quot;).ToString, queueReference, in_SKU, in_Item, siteRow(in_Config(&quot;Col_SiteCode&quot;).ToString).ToString)]" />
                       </Sequence>
                     </If.Else>
                   </If>

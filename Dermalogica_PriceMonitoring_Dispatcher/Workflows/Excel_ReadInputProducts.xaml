@@ -111,14 +111,14 @@
           <OutArgument x:TypeArguments="sd:DataTable">[out_dt_Products]</OutArgument>
         </Assign.To>
         <Assign.Value>
-          <InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable("InputProducts")]</InArgument>
+          <InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable(in_Config("TableName_InputProducts").ToString)]</InArgument>
         </Assign.Value>
       </Assign>
-      <ui:AddDataColumn x:TypeArguments="x:Int32" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="RowIndex" DataTable="[out_dt_Products]" DisplayName="Add RowIndex Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_1" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SKU" DataTable="[out_dt_Products]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_2" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Item" DataTable="[out_dt_Products]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_3" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Oz" DataTable="[out_dt_Products]" DisplayName="Add Oz Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_4" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="ml" DataTable="[out_dt_Products]" DisplayName="Add ml Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_5" />
+      <ui:AddDataColumn x:TypeArguments="x:Int32" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_RowIndex&quot;).ToString]" DataTable="[out_dt_Products]" DisplayName="Add RowIndex Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_1" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_SKU&quot;).ToString]" DataTable="[out_dt_Products]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_2" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Item&quot;).ToString]" DataTable="[out_dt_Products]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_3" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Oz&quot;).ToString]" DataTable="[out_dt_Products]" DisplayName="Add Oz Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_4" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Ml&quot;).ToString]" DataTable="[out_dt_Products]" DisplayName="Add ml Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_ERIP_5" />
     </Sequence>
     <Sequence sap2010:Annotation.AnnotationText="Scans the first 20 rows of the raw worksheet to dynamically identify the header row and column positions for SKU, Item, Oz, and ml." DisplayName="3. Locate SKU and Item Header Row" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_Header">
       <Assign DisplayName="Initialize Header Row Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_H1">
@@ -199,7 +199,7 @@
                   <InArgument x:TypeArguments="x:String">[If(dt_Raw.Rows(rowCursor)(colCursor) Is Nothing OrElse Convert.IsDBNull(dt_Raw.Rows(rowCursor)(colCursor)), String.Empty, dt_Raw.Rows(rowCursor)(colCursor).ToString.Trim)]</InArgument>
                 </Assign.Value>
               </Assign>
-              <If Condition="[String.Equals(cellText, &quot;SKU&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is SKU" sap2010:WorkflowViewState.IdRef="If_ERIP_C1">
+              <If Condition="[String.Equals(cellText, in_Config(&quot;Col_SKU&quot;).ToString, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is SKU" sap2010:WorkflowViewState.IdRef="If_ERIP_C1">
                 <If.Then>
                   <Assign DisplayName="Record skuCol Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_SetSku">
                     <Assign.To>
@@ -214,7 +214,7 @@
                   <Sequence DisplayName="Not SKU Column" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_NotSku" />
                 </If.Else>
               </If>
-              <If Condition="[String.Equals(cellText, &quot;Item&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is Item" sap2010:WorkflowViewState.IdRef="If_ERIP_C2">
+              <If Condition="[String.Equals(cellText, in_Config(&quot;Col_Item&quot;).ToString, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is Item" sap2010:WorkflowViewState.IdRef="If_ERIP_C2">
                 <If.Then>
                   <Assign DisplayName="Record itemCol Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_SetItem">
                     <Assign.To>
@@ -229,7 +229,7 @@
                   <Sequence DisplayName="Not Item Column" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_NotItem" />
                 </If.Else>
               </If>
-              <If Condition="[String.Equals(cellText, &quot;Oz&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is Oz" sap2010:WorkflowViewState.IdRef="If_ERIP_C3">
+              <If Condition="[String.Equals(cellText, in_Config(&quot;Col_Oz&quot;).ToString, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is Oz" sap2010:WorkflowViewState.IdRef="If_ERIP_C3">
                 <If.Then>
                   <Assign DisplayName="Record ozCol Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_SetOz">
                     <Assign.To>
@@ -244,7 +244,7 @@
                   <Sequence DisplayName="Not Oz Column" sap2010:WorkflowViewState.IdRef="Sequence_ERIP_NotOz" />
                 </If.Else>
               </If>
-              <If Condition="[String.Equals(cellText, &quot;ml&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is ml" sap2010:WorkflowViewState.IdRef="If_ERIP_C4">
+              <If Condition="[String.Equals(cellText, in_Config(&quot;Col_Ml&quot;).ToString, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Header Is ml" sap2010:WorkflowViewState.IdRef="If_ERIP_C4">
                 <If.Then>
                   <Assign DisplayName="Record mlCol Index" sap2010:WorkflowViewState.IdRef="Assign_ERIP_SetMl">
                     <Assign.To>

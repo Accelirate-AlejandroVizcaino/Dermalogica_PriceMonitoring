@@ -34,6 +34,25 @@
     "LogMessage_Success": "Product successfully enqueued across all active sites.",
     "LogMessage_BusinessRuleException": "Business Rule Exception: ",
     "LogMessage_ApplicationException": "System Exception: ",
-    "ExceptionMessage_ConsecutiveErrors": "The maximum number of consecutive system exceptions was reached. "
+    "ExceptionMessage_ConsecutiveErrors": "The maximum number of consecutive system exceptions was reached. ",
+    "TableName_ActiveSites": "ActiveSites",
+    "TableName_InputProducts": "InputProducts",
+    "Col_SiteCode": "SiteCode",
+    "Col_SiteName": "SiteName",
+    "Col_CurrencyGroup": "CurrencyGroup",
+    "Col_CurrencyCode": "CurrencyCode",
+    "Col_CurrencySymbol": "CurrencySymbol",
+    "Col_UnitType": "UnitType",
+    "Col_BaseUrl": "BaseUrl",
+    "Col_RowIndex": "RowIndex",
+    "Col_SKU": "SKU",
+    "Col_Item": "Item",
+    "Col_Oz": "Oz",
+    "Col_Ml": "ml",
+    "JsonKey_Enabled": "Enabled",
+    "DefaultCurrencyGroup": "OTHER",
+    "DefaultCurrencyCode": "USD",
+    "DefaultCurrencySymbol": "$",
+    "DefaultUnitType": "ml"
   }
 }

@@ -112,7 +112,7 @@
             <ActivityAction.Argument>
               <DelegateInArgument x:TypeArguments="sd:DataRow" Name="ledgerRow" />
             </ActivityAction.Argument>
-            <If Condition="[String.Equals(ledgerRow(&quot;SKU&quot;).ToString, in_SKU, StringComparison.OrdinalIgnoreCase) AndAlso String.Equals(ledgerRow(&quot;SiteCode&quot;).ToString, in_SiteCode, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Matching SKU and SiteCode Found" sap2010:WorkflowViewState.IdRef="If_PRR_Match">
+            <If Condition="[String.Equals(ledgerRow(in_Config(&quot;Col_SKU&quot;).ToString).ToString, in_SKU, StringComparison.OrdinalIgnoreCase) AndAlso String.Equals(ledgerRow(in_Config(&quot;Col_SiteCode&quot;).ToString).ToString, in_SiteCode, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Matching SKU and SiteCode Found" sap2010:WorkflowViewState.IdRef="If_PRR_Match">
               <If.Then>
                 <Assign DisplayName="Capture Matching Row Reference" sap2010:WorkflowViewState.IdRef="Assign_PRR_Match">
                   <Assign.To>
@@ -139,71 +139,71 @@
         <If.Else>
           <Sequence DisplayName="Update Existing Ledger Row In-Place" sap2010:WorkflowViewState.IdRef="Sequence_PRR_Update">
             <Assign DisplayName="Update RunDate" sap2010:WorkflowViewState.IdRef="Assign_PRR_U1">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("RunDate")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_RunDate").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[runDate]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update RunTimestamp" sap2010:WorkflowViewState.IdRef="Assign_PRR_U2">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("RunTimestamp")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_RunTimestamp").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[runTs]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update RowIndex" sap2010:WorkflowViewState.IdRef="Assign_PRR_U3">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("RowIndex")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_RowIndex").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[in_RowIndex]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update Product Fields (SKU, Item, Oz, ml)" sap2010:WorkflowViewState.IdRef="Assign_PRR_U4">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("Item")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_Item").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_Item, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update SizeOz" sap2010:WorkflowViewState.IdRef="Assign_PRR_U5">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("SizeOz")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_SizeOz").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_SizeOz, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update SizeMl" sap2010:WorkflowViewState.IdRef="Assign_PRR_U6">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("SizeMl")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_SizeMl").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_SizeMl, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update Site Metadata" sap2010:WorkflowViewState.IdRef="Assign_PRR_U7">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("SiteName")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_SiteName").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_SiteName, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update CurrencyGroup" sap2010:WorkflowViewState.IdRef="Assign_PRR_U8">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("CurrencyGroup")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_CurrencyGroup").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_CurrencyGroup, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update CurrencyCode" sap2010:WorkflowViewState.IdRef="Assign_PRR_U9">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("CurrencyCode")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_CurrencyCode").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_CurrencyCode, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update CurrencySymbol" sap2010:WorkflowViewState.IdRef="Assign_PRR_U10">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("CurrencySymbol")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_CurrencySymbol").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_CurrencySymbol, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update SiteUrl" sap2010:WorkflowViewState.IdRef="Assign_PRR_U11">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("SiteUrl")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_SiteUrl").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_SiteUrl, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update PriceNumeric" sap2010:WorkflowViewState.IdRef="Assign_PRR_U12">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("PriceNumeric")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_PriceNumeric").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[in_PriceNumeric]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update HasNumericPrice" sap2010:WorkflowViewState.IdRef="Assign_PRR_U13">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("HasNumericPrice")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_HasNumericPrice").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[in_HasNumericPrice]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update FormattedPrice" sap2010:WorkflowViewState.IdRef="Assign_PRR_U14">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("FormattedPrice")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_FormattedPrice").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_FormattedPrice, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update Status" sap2010:WorkflowViewState.IdRef="Assign_PRR_U15">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("Status")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_Status").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_Status, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update ErrorReason" sap2010:WorkflowViewState.IdRef="Assign_PRR_U16">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("ErrorReason")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_ErrorReason").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_ErrorReason, "").Trim]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Update MatchedHandle" sap2010:WorkflowViewState.IdRef="Assign_PRR_U17">
-              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow("MatchedHandle")]</OutArgument></Assign.To>
+              <Assign.To><OutArgument x:TypeArguments="x:Object">[existingRow(in_Config("Col_MatchedHandle").ToString)]</OutArgument></Assign.To>
               <Assign.Value><InArgument x:TypeArguments="x:Object">[If(in_MatchedHandle, "").Trim]</InArgument></Assign.Value>
             </Assign>
           </Sequence>

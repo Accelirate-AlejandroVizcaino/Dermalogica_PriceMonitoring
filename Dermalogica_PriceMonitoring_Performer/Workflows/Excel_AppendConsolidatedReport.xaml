@@ -106,11 +106,11 @@
           <Sequence sap2010:Annotation.AnnotationText="Extracts distinct ordered SKUs, distinct active regional sites, and builds a fast (SKU|SiteCode) lookup map." DisplayName="2. Prepare Ordered Products, Sites, and Lookup Map" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Prep">
             <Assign DisplayName="Collect Distinct SKUs Preserving Input Order" sap2010:WorkflowViewState.IdRef="Assign_EACR_Skus">
               <Assign.To><OutArgument x:TypeArguments="scg:List(x:String)">[orderedSkus]</OutArgument></Assign.To>
-              <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r("SKU").ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) g.Min(Function(x) Convert.ToInt32(x("RowIndex")))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
+              <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r(in_Config("Col_SKU").ToString).ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) g.Min(Function(x) Convert.ToInt32(x(in_Config("Col_RowIndex").ToString)))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Collect Distinct SiteCodes Grouped by Currency" sap2010:WorkflowViewState.IdRef="Assign_EACR_Sites">
               <Assign.To><OutArgument x:TypeArguments="scg:List(x:String)">[siteCodes]</OutArgument></Assign.To>
-              <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r("SiteCode").ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) If(g.First()("CurrencyGroup").ToString.Equals("USD", StringComparison.OrdinalIgnoreCase), 0, If(g.First()("CurrencyGroup").ToString.Equals("GBP", StringComparison.OrdinalIgnoreCase), 1, If(g.First()("CurrencyGroup").ToString.Equals("EURO", StringComparison.OrdinalIgnoreCase), 2, 3)))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
+              <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r(in_Config("Col_SiteCode").ToString).ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) If(g.First()(in_Config("Col_CurrencyGroup").ToString).ToString.Equals("USD", StringComparison.OrdinalIgnoreCase), 0, If(g.First()(in_Config("Col_CurrencyGroup").ToString).ToString.Equals("GBP", StringComparison.OrdinalIgnoreCase), 1, If(g.First()(in_Config("Col_CurrencyGroup").ToString).ToString.Equals("EURO", StringComparison.OrdinalIgnoreCase), 2, 3)))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
             </Assign>
             <Assign DisplayName="Initialize Site Name Dictionary" sap2010:WorkflowViewState.IdRef="Assign_EACR_NameMap">
               <Assign.To><OutArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[siteNameMap]</OutArgument></Assign.To>
@@ -128,11 +128,11 @@
                   </ActivityAction.Argument>
                   <Sequence DisplayName="Index Ledger Row" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Idx">
                     <Assign DisplayName="Map SiteCode to SiteName" sap2010:WorkflowViewState.IdRef="Assign_EACR_SName">
-                      <Assign.To><OutArgument x:TypeArguments="x:String">[siteNameMap(r("SiteCode").ToString.Trim)]</OutArgument></Assign.To>
-                      <Assign.Value><InArgument x:TypeArguments="x:String">[r("SiteName").ToString.Trim]</InArgument></Assign.Value>
+                      <Assign.To><OutArgument x:TypeArguments="x:String">[siteNameMap(r(in_Config("Col_SiteCode").ToString).ToString.Trim)]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:String">[r(in_Config("Col_SiteName").ToString).ToString.Trim]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Store Result Row in Lookup Map" sap2010:WorkflowViewState.IdRef="Assign_EACR_Look">
-                      <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[lookupMap(r("SKU").ToString.Trim &amp; "|" &amp; r("SiteCode").ToString.Trim)]</OutArgument></Assign.To>
+                      <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[lookupMap(r(in_Config("Col_SKU").ToString).ToString.Trim &amp; "|" &amp; r(in_Config("Col_SiteCode").ToString).ToString.Trim)]</OutArgument></Assign.To>
                       <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[r]</InArgument></Assign.Value>
                     </Assign>
                   </Sequence>
@@ -172,12 +172,12 @@
                     <Assign.To><OutArgument x:TypeArguments="sd:DataTable">[dt_Consolidated]</OutArgument></Assign.To>
                     <Assign.Value><InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable(sheetName)]</InArgument></Assign.Value>
                   </Assign>
-                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Date" DataTable="[dt_Consolidated]" DisplayName="Add Date Column (Filterable)" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_1" />
-                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="RunTimestamp" DataTable="[dt_Consolidated]" DisplayName="Add RunTimestamp Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_2" />
-                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SKU" DataTable="[dt_Consolidated]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_3" />
-                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Item" DataTable="[dt_Consolidated]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_4" />
-                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Oz" DataTable="[dt_Consolidated]" DisplayName="Add Oz Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_5" />
-                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="ml" DataTable="[dt_Consolidated]" DisplayName="Add ml Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_6" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Date&quot;).ToString]" DataTable="[dt_Consolidated]" DisplayName="Add Date Column (Filterable)" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_1" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_RunTimestamp&quot;).ToString]" DataTable="[dt_Consolidated]" DisplayName="Add RunTimestamp Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_2" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_SKU&quot;).ToString]" DataTable="[dt_Consolidated]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_3" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Item&quot;).ToString]" DataTable="[dt_Consolidated]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_4" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Oz&quot;).ToString]" DataTable="[dt_Consolidated]" DisplayName="Add Oz Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_5" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Ml&quot;).ToString]" DataTable="[dt_Consolidated]" DisplayName="Add ml Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_6" />
                   <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Add Dynamic Regional Site Columns" sap2010:WorkflowViewState.IdRef="ForEach_EACR_InitSites" Values="[siteCodes]">
                     <ui:ForEach.Body>
                       <ActivityAction x:TypeArguments="x:String">
@@ -188,8 +188,8 @@
                       </ActivityAction>
                     </ui:ForEach.Body>
                   </ui:ForEach>
-                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="RowStatus" DataTable="[dt_Consolidated]" DisplayName="Add RowStatus Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_7" />
-                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Notes" DataTable="[dt_Consolidated]" DisplayName="Add Notes Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_8" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_RowStatus&quot;).ToString]" DataTable="[dt_Consolidated]" DisplayName="Add RowStatus Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_7" />
+                  <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Notes&quot;).ToString]" DataTable="[dt_Consolidated]" DisplayName="Add Notes Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EACR_8" />
                 </Sequence>
               </If.Else>
             </If>
@@ -204,35 +204,35 @@
                   <Sequence DisplayName="Build and Append Consolidated Row" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Row">
                     <Assign DisplayName="Get Product Base Info" sap2010:WorkflowViewState.IdRef="Assign_EACR_Prod">
                       <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[firstProdRow]</OutArgument></Assign.To>
-                      <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_Ledger.AsEnumerable().First(Function(r) String.Equals(r("SKU").ToString.Trim, skuKey, StringComparison.OrdinalIgnoreCase))]</InArgument></Assign.Value>
+                      <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_Ledger.AsEnumerable().First(Function(r) String.Equals(r(in_Config("Col_SKU").ToString).ToString.Trim, skuKey, StringComparison.OrdinalIgnoreCase))]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Create New Consolidated Row" sap2010:WorkflowViewState.IdRef="Assign_EACR_NewRow">
                       <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[newRow]</OutArgument></Assign.To>
                       <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_Consolidated.NewRow()]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Set Date Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R1">
-                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("Date")]</OutArgument></Assign.To>
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow(in_Config("Col_Date").ToString)]</OutArgument></Assign.To>
                       <Assign.Value><InArgument x:TypeArguments="x:Object">[runDate]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Set RunTimestamp Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R2">
-                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("RunTimestamp")]</OutArgument></Assign.To>
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow(in_Config("Col_RunTimestamp").ToString)]</OutArgument></Assign.To>
                       <Assign.Value><InArgument x:TypeArguments="x:Object">[runTs]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Set SKU Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R3">
-                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("SKU")]</OutArgument></Assign.To>
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow(in_Config("Col_SKU").ToString)]</OutArgument></Assign.To>
                       <Assign.Value><InArgument x:TypeArguments="x:Object">[skuKey]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Set Item Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R4">
-                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("Item")]</OutArgument></Assign.To>
-                      <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("Item").ToString.Trim]</InArgument></Assign.Value>
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow(in_Config("Col_Item").ToString)]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow(in_Config("Col_Item").ToString).ToString.Trim]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Set Oz Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R5">
-                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("Oz")]</OutArgument></Assign.To>
-                      <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("SizeOz").ToString.Trim]</InArgument></Assign.Value>
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow(in_Config("Col_Oz").ToString)]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow(in_Config("Col_SizeOz").ToString).ToString.Trim]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Set ml Column" sap2010:WorkflowViewState.IdRef="Assign_EACR_R6">
-                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("ml")]</OutArgument></Assign.To>
-                      <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("SizeMl").ToString.Trim]</InArgument></Assign.Value>
+                      <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow(in_Config("Col_Ml").ToString)]</OutArgument></Assign.To>
+                      <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow(in_Config("Col_SizeMl").ToString).ToString.Trim]</InArgument></Assign.Value>
                     </Assign>
                     <Assign DisplayName="Reset Row Issue Notes" sap2010:WorkflowViewState.IdRef="Assign_EACR_Notes0">
                       <Assign.To><OutArgument x:TypeArguments="x:String">[rowNotes]</OutArgument></Assign.To>
@@ -256,18 +256,18 @@
                                     <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[matchedRow]</OutArgument></Assign.To>
                                     <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[lookupMap(lookupKey)]</InArgument></Assign.Value>
                                   </Assign>
-                                  <If Condition="[String.Equals(matchedRow(&quot;Status&quot;).ToString.Trim, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase) AndAlso Convert.ToBoolean(matchedRow(&quot;HasNumericPrice&quot;))]" DisplayName="If Regular Price Captured Successfully" sap2010:WorkflowViewState.IdRef="If_EACR_Succ">
+                                  <If Condition="[String.Equals(matchedRow(in_Config(&quot;Col_Status&quot;).ToString).ToString.Trim, in_Config(&quot;Status_Success&quot;).ToString, StringComparison.OrdinalIgnoreCase) AndAlso Convert.ToBoolean(matchedRow(in_Config(&quot;Col_HasNumericPrice&quot;).ToString))]" DisplayName="If Regular Price Captured Successfully" sap2010:WorkflowViewState.IdRef="If_EACR_Succ">
                                     <If.Then>
                                       <Assign DisplayName="Use Currency-Formatted Price" sap2010:WorkflowViewState.IdRef="Assign_EACR_FmtP">
                                         <Assign.To><OutArgument x:TypeArguments="x:String">[cellValue]</OutArgument></Assign.To>
-                                        <Assign.Value><InArgument x:TypeArguments="x:String">[matchedRow("FormattedPrice").ToString.Trim]</InArgument></Assign.Value>
+                                        <Assign.Value><InArgument x:TypeArguments="x:String">[matchedRow(in_Config("Col_FormattedPrice").ToString).ToString.Trim]</InArgument></Assign.Value>
                                       </Assign>
                                     </If.Then>
                                     <If.Else>
                                       <Sequence DisplayName="Record Exception Status and Note" sap2010:WorkflowViewState.IdRef="Sequence_EACR_Ex">
                                         <Assign DisplayName="Set Exception Status Text" sap2010:WorkflowViewState.IdRef="Assign_EACR_ExVal">
                                           <Assign.To><OutArgument x:TypeArguments="x:String">[cellValue]</OutArgument></Assign.To>
-                                          <Assign.Value><InArgument x:TypeArguments="x:String">[matchedRow("Status").ToString.Trim]</InArgument></Assign.Value>
+                                          <Assign.Value><InArgument x:TypeArguments="x:String">[matchedRow(in_Config("Col_Status").ToString).ToString.Trim]</InArgument></Assign.Value>
                                         </Assign>
                                         <Assign DisplayName="Append Issue to Row Notes" sap2010:WorkflowViewState.IdRef="Assign_EACR_ExNote">
                                           <Assign.To><OutArgument x:TypeArguments="x:String">[rowNotes]</OutArgument></Assign.To>
@@ -282,11 +282,11 @@
                                 <Sequence DisplayName="Mark Site as Not Processed" sap2010:WorkflowViewState.IdRef="Sequence_EACR_NotProc">
                                   <Assign DisplayName="Set Not Processed Text" sap2010:WorkflowViewState.IdRef="Assign_EACR_NPVal">
                                     <Assign.To><OutArgument x:TypeArguments="x:String">[cellValue]</OutArgument></Assign.To>
-                                    <Assign.Value><InArgument x:TypeArguments="x:String">Not Processed</InArgument></Assign.Value>
+                                    <Assign.Value><InArgument x:TypeArguments="x:String">[in_Config("Status_NotProcessed").ToString]</InArgument></Assign.Value>
                                   </Assign>
                                   <Assign DisplayName="Append Not Processed Note" sap2010:WorkflowViewState.IdRef="Assign_EACR_NPNote">
                                     <Assign.To><OutArgument x:TypeArguments="x:String">[rowNotes]</OutArgument></Assign.To>
-                                    <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.IsNullOrWhiteSpace(rowNotes), sCode &amp; ": Not Processed", rowNotes &amp; "; " &amp; sCode &amp; ": Not Processed")]</InArgument></Assign.Value>
+                                    <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.IsNullOrWhiteSpace(rowNotes), sCode &amp; ": " &amp; in_Config("Status_NotProcessed").ToString, rowNotes &amp; "; " &amp; sCode &amp; ": " &amp; in_Config("Status_NotProcessed").ToString)]</InArgument></Assign.Value>
                                   </Assign>
                                 </Sequence>
                               </If.Else>
@@ -299,21 +299,21 @@
                         </ActivityAction>
                       </ui:ForEach.Body>
                     </ui:ForEach>
-                    <If Condition="[dt_Consolidated.Columns.Contains(&quot;RowStatus&quot;)]" DisplayName="Set RowStatus Column" sap2010:WorkflowViewState.IdRef="If_EACR_RowSt">
+                    <If Condition="[dt_Consolidated.Columns.Contains(in_Config(&quot;Col_RowStatus&quot;).ToString)]" DisplayName="Set RowStatus Column" sap2010:WorkflowViewState.IdRef="If_EACR_RowSt">
                       <If.Then>
                         <Assign DisplayName="Assign Complete or Partial RowStatus" sap2010:WorkflowViewState.IdRef="Assign_EACR_SetSt">
-                          <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("RowStatus")]</OutArgument></Assign.To>
-                          <Assign.Value><InArgument x:TypeArguments="x:Object">[If(String.IsNullOrWhiteSpace(rowNotes), "Complete", "Partial")]</InArgument></Assign.Value>
+                          <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow(in_Config("Col_RowStatus").ToString)]</OutArgument></Assign.To>
+                          <Assign.Value><InArgument x:TypeArguments="x:Object">[If(String.IsNullOrWhiteSpace(rowNotes), in_Config("RowStatus_Complete").ToString, in_Config("RowStatus_Partial").ToString)]</InArgument></Assign.Value>
                         </Assign>
                       </If.Then>
                       <If.Else>
                         <Sequence DisplayName="RowStatus Column Absent" sap2010:WorkflowViewState.IdRef="Sequence_EACR_NoSt" />
                       </If.Else>
                     </If>
-                    <If Condition="[dt_Consolidated.Columns.Contains(&quot;Notes&quot;)]" DisplayName="Set Notes Column" sap2010:WorkflowViewState.IdRef="If_EACR_NotesCol">
+                    <If Condition="[dt_Consolidated.Columns.Contains(in_Config(&quot;Col_Notes&quot;).ToString)]" DisplayName="Set Notes Column" sap2010:WorkflowViewState.IdRef="If_EACR_NotesCol">
                       <If.Then>
                         <Assign DisplayName="Assign Consolidated Row Notes" sap2010:WorkflowViewState.IdRef="Assign_EACR_SetNotes">
-                          <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow("Notes")]</OutArgument></Assign.To>
+                          <Assign.To><OutArgument x:TypeArguments="x:Object">[newRow(in_Config("Col_Notes").ToString)]</OutArgument></Assign.To>
                           <Assign.Value><InArgument x:TypeArguments="x:Object">[rowNotes]</InArgument></Assign.Value>
                         </Assign>
                       </If.Then>

@@ -110,11 +110,11 @@
     <Sequence sap2010:Annotation.AnnotationText="Extracts distinct ordered SKUs, distinct regional sites grouped by currency, and builds a fast (SKU|SiteCode) lookup dictionary." DisplayName="2. Prepare Ordered Products, Sites, and Lookup Map" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_Prep">
       <Assign DisplayName="Collect Distinct SKUs Preserving Input Row Order" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Skus">
         <Assign.To><OutArgument x:TypeArguments="scg:List(x:String)">[orderedSkus]</OutArgument></Assign.To>
-        <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r("SKU").ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) g.Min(Function(x) Convert.ToInt32(x("RowIndex")))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
+        <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r(in_Config("Col_SKU").ToString).ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) g.Min(Function(x) Convert.ToInt32(x(in_Config("Col_RowIndex").ToString)))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
       </Assign>
       <Assign DisplayName="Collect Distinct Regional Sites Grouped by Currency" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Sites">
         <Assign.To><OutArgument x:TypeArguments="scg:List(x:String)">[siteCodes]</OutArgument></Assign.To>
-        <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r("SiteCode").ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) If(g.First()("CurrencyGroup").ToString.Equals("USD", StringComparison.OrdinalIgnoreCase), 0, If(g.First()("CurrencyGroup").ToString.Equals("GBP", StringComparison.OrdinalIgnoreCase), 1, If(g.First()("CurrencyGroup").ToString.Equals("EURO", StringComparison.OrdinalIgnoreCase), 2, 3)))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
+        <Assign.Value><InArgument x:TypeArguments="scg:List(x:String)">[dt_Ledger.AsEnumerable().GroupBy(Function(r) r(in_Config("Col_SiteCode").ToString).ToString.Trim, StringComparer.OrdinalIgnoreCase).OrderBy(Function(g) If(g.First()(in_Config("Col_CurrencyGroup").ToString).ToString.Equals("USD", StringComparison.OrdinalIgnoreCase), 0, If(g.First()(in_Config("Col_CurrencyGroup").ToString).ToString.Equals("GBP", StringComparison.OrdinalIgnoreCase), 1, If(g.First()(in_Config("Col_CurrencyGroup").ToString).ToString.Equals("EURO", StringComparison.OrdinalIgnoreCase), 2, 3)))).Select(Function(g) g.Key).ToList()]</InArgument></Assign.Value>
       </Assign>
       <Assign DisplayName="Initialize Site Header Label Dictionary" sap2010:WorkflowViewState.IdRef="Assign_EGDR_HdrMap">
         <Assign.To><OutArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[siteHeaderMap]</OutArgument></Assign.To>
@@ -132,11 +132,11 @@
             </ActivityAction.Argument>
             <Sequence DisplayName="Index Current Result Row" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_IdxRow">
               <Assign DisplayName="Map SiteCode to Currency Column Header" sap2010:WorkflowViewState.IdRef="Assign_EGDR_SiteLbl">
-                <Assign.To><OutArgument x:TypeArguments="x:String">[siteHeaderMap(r("SiteCode").ToString.Trim)]</OutArgument></Assign.To>
-                <Assign.Value><InArgument x:TypeArguments="x:String">[String.Format("{0} ({1})", r("SiteName").ToString.Trim, r("CurrencyCode").ToString.Trim)]</InArgument></Assign.Value>
+                <Assign.To><OutArgument x:TypeArguments="x:String">[siteHeaderMap(r(in_Config("Col_SiteCode").ToString).ToString.Trim)]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:String">[String.Format("{0} ({1})", r(in_Config("Col_SiteName").ToString).ToString.Trim, r(in_Config("Col_CurrencyCode").ToString).ToString.Trim)]</InArgument></Assign.Value>
               </Assign>
               <Assign DisplayName="Store Result Row in Lookup Map" sap2010:WorkflowViewState.IdRef="Assign_EGDR_StoreLook">
-                <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[lookupMap(r("SKU").ToString.Trim &amp; "|" &amp; r("SiteCode").ToString.Trim)]</OutArgument></Assign.To>
+                <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[lookupMap(r(in_Config("Col_SKU").ToString).ToString.Trim &amp; "|" &amp; r(in_Config("Col_SiteCode").ToString).ToString.Trim)]</OutArgument></Assign.To>
                 <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[r]</InArgument></Assign.Value>
               </Assign>
             </Sequence>
@@ -149,10 +149,10 @@
         <Assign.To><OutArgument x:TypeArguments="sd:DataTable">[dt_DailyReport]</OutArgument></Assign.To>
         <Assign.Value><InArgument x:TypeArguments="sd:DataTable">[New System.Data.DataTable(dailySheetName)]</InArgument></Assign.Value>
       </Assign>
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="SKU" DataTable="[dt_DailyReport]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_1" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Item" DataTable="[dt_DailyReport]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_2" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="Oz" DataTable="[dt_DailyReport]" DisplayName="Add Oz Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_3" />
-      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="ml" DataTable="[dt_DailyReport]" DisplayName="Add ml Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_4" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_SKU&quot;).ToString]" DataTable="[dt_DailyReport]" DisplayName="Add SKU Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_1" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Item&quot;).ToString]" DataTable="[dt_DailyReport]" DisplayName="Add Item Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_2" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Oz&quot;).ToString]" DataTable="[dt_DailyReport]" DisplayName="Add Oz Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_3" />
+      <ui:AddDataColumn x:TypeArguments="x:String" AllowDBNull="{x:Null}" Column="{x:Null}" DefaultValue="{x:Null}" MaxLength="{x:Null}" Unique="{x:Null}" AutoIncrement="False" ColumnName="[in_Config(&quot;Col_Ml&quot;).ToString]" DataTable="[dt_DailyReport]" DisplayName="Add ml Column" sap2010:WorkflowViewState.IdRef="AddDataColumn_EGDR_4" />
       <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Add Dynamic Regional Site Columns" sap2010:WorkflowViewState.IdRef="ForEach_EGDR_SiteCols" Values="[siteCodes]">
         <ui:ForEach.Body>
           <ActivityAction x:TypeArguments="x:String">
@@ -174,27 +174,27 @@
             <Sequence DisplayName="Build Single Daily Product Row" sap2010:WorkflowViewState.IdRef="Sequence_EGDR_ProdRow">
               <Assign DisplayName="Get Base Product Details" sap2010:WorkflowViewState.IdRef="Assign_EGDR_FirstProd">
                 <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[firstProdRow]</OutArgument></Assign.To>
-                <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_Ledger.AsEnumerable().First(Function(r) String.Equals(r("SKU").ToString.Trim, skuKey, StringComparison.OrdinalIgnoreCase))]</InArgument></Assign.Value>
+                <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_Ledger.AsEnumerable().First(Function(r) String.Equals(r(in_Config("Col_SKU").ToString).ToString.Trim, skuKey, StringComparison.OrdinalIgnoreCase))]</InArgument></Assign.Value>
               </Assign>
               <Assign DisplayName="Create New Daily Report Row" sap2010:WorkflowViewState.IdRef="Assign_EGDR_NewRow">
                 <Assign.To><OutArgument x:TypeArguments="sd:DataRow">[newReportRow]</OutArgument></Assign.To>
                 <Assign.Value><InArgument x:TypeArguments="sd:DataRow">[dt_DailyReport.NewRow()]</InArgument></Assign.Value>
               </Assign>
               <Assign DisplayName="Set SKU Cell" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Set1">
-                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow("SKU")]</OutArgument></Assign.To>
+                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow(in_Config("Col_SKU").ToString)]</OutArgument></Assign.To>
                 <Assign.Value><InArgument x:TypeArguments="x:Object">[skuKey]</InArgument></Assign.Value>
               </Assign>
               <Assign DisplayName="Set Item Cell" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Set2">
-                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow("Item")]</OutArgument></Assign.To>
-                <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("Item").ToString.Trim]</InArgument></Assign.Value>
+                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow(in_Config("Col_Item").ToString)]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow(in_Config("Col_Item").ToString).ToString.Trim]</InArgument></Assign.Value>
               </Assign>
               <Assign DisplayName="Set Oz Cell" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Set3">
-                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow("Oz")]</OutArgument></Assign.To>
-                <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("SizeOz").ToString.Trim]</InArgument></Assign.Value>
+                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow(in_Config("Col_Oz").ToString)]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow(in_Config("Col_SizeOz").ToString).ToString.Trim]</InArgument></Assign.Value>
               </Assign>
               <Assign DisplayName="Set ml Cell" sap2010:WorkflowViewState.IdRef="Assign_EGDR_Set4">
-                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow("ml")]</OutArgument></Assign.To>
-                <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow("SizeMl").ToString.Trim]</InArgument></Assign.Value>
+                <Assign.To><OutArgument x:TypeArguments="x:Object">[newReportRow(in_Config("Col_Ml").ToString)]</OutArgument></Assign.To>
+                <Assign.Value><InArgument x:TypeArguments="x:Object">[firstProdRow(in_Config("Col_SizeMl").ToString).ToString.Trim]</InArgument></Assign.Value>
               </Assign>
               <ui:ForEach x:TypeArguments="x:String" CurrentIndex="{x:Null}" DisplayName="Fill Price or Status for Each Regional Site" sap2010:WorkflowViewState.IdRef="ForEach_EGDR_SiteVals" Values="[siteCodes]">
                 <ui:ForEach.Body>
@@ -216,14 +216,14 @@
                             </Assign>
                             <Assign DisplayName="Resolve Formatted Currency Price or Status" sap2010:WorkflowViewState.IdRef="Assign_EGDR_CellTxt">
                               <Assign.To><OutArgument x:TypeArguments="x:String">[cellDisplay]</OutArgument></Assign.To>
-                              <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.Equals(matchedRow("Status").ToString.Trim, "Success", StringComparison.OrdinalIgnoreCase) AndAlso Convert.ToBoolean(matchedRow("HasNumericPrice")), matchedRow("FormattedPrice").ToString.Trim, matchedRow("Status").ToString.Trim)]</InArgument></Assign.Value>
+                              <Assign.Value><InArgument x:TypeArguments="x:String">[If(String.Equals(matchedRow(in_Config("Col_Status").ToString).ToString.Trim, in_Config("Status_Success").ToString, StringComparison.OrdinalIgnoreCase) AndAlso Convert.ToBoolean(matchedRow(in_Config("Col_HasNumericPrice").ToString)), matchedRow(in_Config("Col_FormattedPrice").ToString).ToString.Trim, matchedRow(in_Config("Col_Status").ToString).ToString.Trim)]</InArgument></Assign.Value>
                             </Assign>
                           </Sequence>
                         </If.Then>
                         <If.Else>
                           <Assign DisplayName="Set Not Processed Status" sap2010:WorkflowViewState.IdRef="Assign_EGDR_NotProc">
                             <Assign.To><OutArgument x:TypeArguments="x:String">[cellDisplay]</OutArgument></Assign.To>
-                            <Assign.Value><InArgument x:TypeArguments="x:String">Not Processed</InArgument></Assign.Value>
+                            <Assign.Value><InArgument x:TypeArguments="x:String">[in_Config("Status_NotProcessed").ToString]</InArgument></Assign.Value>
                           </Assign>
                         </If.Else>
                       </If>

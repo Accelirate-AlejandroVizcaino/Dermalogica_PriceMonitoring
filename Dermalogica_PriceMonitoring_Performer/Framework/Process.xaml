@@ -212,14 +212,14 @@
                         <InArgument x:TypeArguments="x:String" x:Key="in_CurrencySymbol">[currencySymbol]</InArgument>
                         <InArgument x:TypeArguments="x:String" x:Key="in_SiteUrl">[siteUrl]</InArgument>
                         <InArgument x:TypeArguments="x:Double" x:Key="in_PriceNumeric">[priceNumeric]</InArgument>
-                        <InArgument x:TypeArguments="x:Boolean" x:Key="in_HasNumericPrice">[String.Equals(status, "Success", StringComparison.OrdinalIgnoreCase)]</InArgument>
+                        <InArgument x:TypeArguments="x:Boolean" x:Key="in_HasNumericPrice">[String.Equals(status, in_Config("Status_Success").ToString, StringComparison.OrdinalIgnoreCase)]</InArgument>
                         <InArgument x:TypeArguments="x:String" x:Key="in_FormattedPrice">[formattedPrice]</InArgument>
                         <InArgument x:TypeArguments="x:String" x:Key="in_Status">[status]</InArgument>
                         <InArgument x:TypeArguments="x:String" x:Key="in_ErrorReason">[errorReason]</InArgument>
                         <InArgument x:TypeArguments="x:String" x:Key="in_MatchedHandle">[matchedHandle]</InArgument>
                       </ui:InvokeWorkflowFile.Arguments>
                     </ui:InvokeWorkflowFile>
-                    <If Condition="[Not String.Equals(status, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Non-Success Business Outcome Throw BRE" sap2010:WorkflowViewState.IdRef="If_PROCP_2">
+                    <If Condition="[Not String.Equals(status, in_Config(&quot;Status_Success&quot;).ToString, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Non-Success Business Outcome Throw BRE" sap2010:WorkflowViewState.IdRef="If_PROCP_2">
                       <If.Then>
                         <Throw DisplayName="Throw BusinessRuleException for Non-Success Status" Exception="[New UiPath.Core.BusinessRuleException(String.Format(&quot;{0} - {1}&quot;, status, errorReason))]" sap2010:WorkflowViewState.IdRef="Throw_PROCP_2" />
                       </If.Then>
@@ -261,7 +261,7 @@
                             <InArgument x:TypeArguments="x:Double" x:Key="in_PriceNumeric">0</InArgument>
                             <InArgument x:TypeArguments="x:Boolean" x:Key="in_HasNumericPrice">False</InArgument>
                             <InArgument x:TypeArguments="x:String" x:Key="in_FormattedPrice">[String.Empty]</InArgument>
-                            <InArgument x:TypeArguments="x:String" x:Key="in_Status">Site Error</InArgument>
+                            <InArgument x:TypeArguments="x:String" x:Key="in_Status">[in_Config("Status_SiteError").ToString]</InArgument>
                             <InArgument x:TypeArguments="x:String" x:Key="in_ErrorReason">[sysEx.Message]</InArgument>
                             <InArgument x:TypeArguments="x:String" x:Key="in_MatchedHandle">[String.Empty]</InArgument>
                           </ui:InvokeWorkflowFile.Arguments>

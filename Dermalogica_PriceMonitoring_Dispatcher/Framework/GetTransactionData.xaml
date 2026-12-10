@@ -89,7 +89,7 @@
               <OutArgument x:TypeArguments="x:String">[out_TransactionItem]</OutArgument>
             </Assign.To>
             <Assign.Value>
-              <InArgument x:TypeArguments="x:String">[JsonConvert.SerializeObject(New Dictionary(Of String, Object) From {{"RowIndex", Convert.ToInt32(currentRow("RowIndex"))}, {"SKU", currentRow("SKU").ToString.Trim}, {"Item", currentRow("Item").ToString.Trim}, {"Oz", currentRow("Oz").ToString.Trim}, {"ml", currentRow("ml").ToString.Trim}})]</InArgument>
+              <InArgument x:TypeArguments="x:String">[JsonConvert.SerializeObject(New Dictionary(Of String, Object) From {{in_Config("Col_RowIndex").ToString, Convert.ToInt32(currentRow(in_Config("Col_RowIndex").ToString))}, {in_Config("Col_SKU").ToString, currentRow(in_Config("Col_SKU").ToString).ToString.Trim}, {in_Config("Col_Item").ToString, currentRow(in_Config("Col_Item").ToString).ToString.Trim}, {in_Config("Col_Oz").ToString, currentRow(in_Config("Col_Oz").ToString).ToString.Trim}, {in_Config("Col_Ml").ToString, currentRow(in_Config("Col_Ml").ToString).ToString.Trim}})]</InArgument>
             </Assign.Value>
           </Assign>
           <Assign DisplayName="Assign out_TransactionID" sap2010:WorkflowViewState.IdRef="Assign_GTD_2">
@@ -97,7 +97,7 @@
               <OutArgument x:TypeArguments="x:String">[out_TransactionID]</OutArgument>
             </Assign.To>
             <Assign.Value>
-              <InArgument x:TypeArguments="x:String">[String.Format("SKU_{0}_Row{1}", currentRow("SKU").ToString.Trim, currentRow("RowIndex").ToString)]</InArgument>
+              <InArgument x:TypeArguments="x:String">[String.Format("SKU_{0}_Row{1}", currentRow(in_Config("Col_SKU").ToString).ToString.Trim, currentRow(in_Config("Col_RowIndex").ToString).ToString)]</InArgument>
             </Assign.Value>
           </Assign>
           <Assign DisplayName="Assign out_TransactionField1" sap2010:WorkflowViewState.IdRef="Assign_GTD_3">
@@ -105,7 +105,7 @@
               <OutArgument x:TypeArguments="x:String">[out_TransactionField1]</OutArgument>
             </Assign.To>
             <Assign.Value>
-              <InArgument x:TypeArguments="x:String">[currentRow("Item").ToString.Trim]</InArgument>
+              <InArgument x:TypeArguments="x:String">[currentRow(in_Config("Col_Item").ToString).ToString.Trim]</InArgument>
             </Assign.Value>
           </Assign>
           <Assign DisplayName="Assign out_TransactionField2" sap2010:WorkflowViewState.IdRef="Assign_GTD_4">
@@ -113,7 +113,7 @@
               <OutArgument x:TypeArguments="x:String">[out_TransactionField2]</OutArgument>
             </Assign.To>
             <Assign.Value>
-              <InArgument x:TypeArguments="x:String">[String.Format("{0}oz / {1}ml", currentRow("Oz").ToString.Trim, currentRow("ml").ToString.Trim)]</InArgument>
+              <InArgument x:TypeArguments="x:String">[String.Format("{0}oz / {1}ml", currentRow(in_Config("Col_Oz").ToString).ToString.Trim, currentRow(in_Config("Col_Ml").ToString).ToString.Trim)]</InArgument>
             </Assign.Value>
           </Assign>
         </Sequence>

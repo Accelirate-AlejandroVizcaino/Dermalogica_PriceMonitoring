@@ -123,7 +123,7 @@
                 <ActivityAction.Argument>
                   <DelegateInArgument x:TypeArguments="sd:DataRow" Name="ledgerRow" />
                 </ActivityAction.Argument>
-                <If Condition="[String.Equals(ledgerRow(&quot;Status&quot;).ToString.Trim, &quot;Success&quot;, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Transaction Succeeded" sap2010:WorkflowViewState.IdRef="If_MSRE_RowStatus">
+                <If Condition="[String.Equals(ledgerRow(in_Config(&quot;Col_Status&quot;).ToString).ToString.Trim, in_Config(&quot;Status_Success&quot;).ToString, StringComparison.OrdinalIgnoreCase)]" DisplayName="If Transaction Succeeded" sap2010:WorkflowViewState.IdRef="If_MSRE_RowStatus">
                   <If.Then>
                     <Assign DisplayName="Increment Success Counter" sap2010:WorkflowViewState.IdRef="Assign_MSRE_IncOk">
                       <Assign.To><OutArgument x:TypeArguments="x:Int32">[successCount]</OutArgument></Assign.To>
@@ -138,7 +138,7 @@
                       </Assign>
                       <Assign DisplayName="Append Exception HTML Table Row" sap2010:WorkflowViewState.IdRef="Assign_MSRE_AddHtmlRow">
                         <Assign.To><OutArgument x:TypeArguments="x:String">[failedRowsHtml]</OutArgument></Assign.To>
-                        <Assign.Value><InArgument x:TypeArguments="x:String">[failedRowsHtml &amp; String.Format("&lt;tr&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{0}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{1}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{2}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;font-weight:bold;color:#9C0006;'&gt;{3}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{4}&lt;/td&gt;&lt;/tr&gt;", WebUtility.HtmlEncode(ledgerRow("SKU").ToString), WebUtility.HtmlEncode(ledgerRow("Item").ToString), WebUtility.HtmlEncode(ledgerRow("SiteName").ToString), WebUtility.HtmlEncode(ledgerRow("Status").ToString), WebUtility.HtmlEncode(ledgerRow("ErrorReason").ToString))]</InArgument></Assign.Value>
+                        <Assign.Value><InArgument x:TypeArguments="x:String">[failedRowsHtml &amp; String.Format("&lt;tr&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{0}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{1}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{2}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;font-weight:bold;color:#9C0006;'&gt;{3}&lt;/td&gt;&lt;td style='padding:5px;border:1px solid #ccc;'&gt;{4}&lt;/td&gt;&lt;/tr&gt;", WebUtility.HtmlEncode(ledgerRow(in_Config("Col_SKU").ToString).ToString), WebUtility.HtmlEncode(ledgerRow(in_Config("Col_Item").ToString).ToString), WebUtility.HtmlEncode(ledgerRow(in_Config("Col_SiteName").ToString).ToString), WebUtility.HtmlEncode(ledgerRow(in_Config("Col_Status").ToString).ToString), WebUtility.HtmlEncode(ledgerRow(in_Config("Col_ErrorReason").ToString).ToString))]</InArgument></Assign.Value>
                       </Assign>
                     </Sequence>
                   </If.Else>
